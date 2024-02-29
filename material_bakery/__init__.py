@@ -1,5 +1,6 @@
-# Blender Add-on Template
-# Contributor(s): Aaron Powell (aaron@lunadigital.tv)
+# Material Bakery Copyright 2024 Samuel Partridge (samuelpartridge@gmail.com)
+#
+# Blender Add-on Template Contributor(s): Aaron Powell (aaron@lunadigital.tv)
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,18 +16,25 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
 bl_info = {
-        "name": "My Awesome Add-on",
-        "description": "Single line describing my awesome add-on.",
-        "author": "Aaron Powell",
-        "version": (1, 0),
-        "blender": (2, 80, 0),
-        "location": "Properties > Render > My Awesome Panel",
+        "name": "Material Bakery",
+        "description": "Automate baking multiple maps for materials",
+        "author": "Samuel Partridge",
+        "version": (0, 1),
+        "blender": (3, 64, 0),
+        "location": "Properties > Render > Advanced Bake",
         "warning": "", # used for warning icon and text in add-ons panel
-        "wiki_url": "http://my.wiki.url",
-        "tracker_url": "http://my.bugtracker.url",
+        "wiki_url": "http://my.void.url",
+        "tracker_url": "http://bugtracker.void.url",
         "support": "COMMUNITY",
         "category": "Render"
         }
+
+if "bpy" in locals():
+    import importlib
+    if "ui" in locals():
+        importlib.reload(ui)
+    if "properties" in locals():
+        importlib.reload(properties)
 
 import bpy
 
