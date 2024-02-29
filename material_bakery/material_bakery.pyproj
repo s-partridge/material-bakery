@@ -22,6 +22,7 @@
     <EnableUnmanagedDebugging>false</EnableUnmanagedDebugging>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="bake.py" />
     <Compile Include="properties.py" />
     <Compile Include="ui.py" />
     <Compile Include="__init__.py" />
