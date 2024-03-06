@@ -31,6 +31,12 @@ BAKERY_SHADER_TYPE = "ShaderNodeBsdfPrincipled"
 BAKERY_TEXTURE_TARGET_TYPE = "ShaderNodeTexImage"
 BAKERY_OUTPUT_TYPE = "ShaderNodeOutputMaterial"
 
+class ImageValues():
+    name = "sample-diffuse.png"
+    size = (512, 512)
+    
+BAKERY_DEFAULT_IMAGE = ImageValues()
+
 #Space between new nodes added to graph
 NODE_MARGIN = Vector((70, 20))
 #Default sizes of nodes used by bakery
@@ -49,6 +55,14 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
     
     add_nodes: BoolProperty(name="add_nodes", default=True)
     output_node_name: StringProperty(name="output_node_name", default = "")
+
+    def get_image(self, name):
+        img = bpy.data.images.get(name)
+        
+        if img is None:
+            img = bpy.data.images.new(BAKERY_DEFAULT_IMAGE.name, width=BAKERY_DEFAULT_IMAGE.size[0], height=BAKERY_DEFAULT_IMAGE.size[1])
+            
+        return img
 
     def get_active_output(self, nodes):
         for node in nodes:
@@ -100,6 +114,9 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
             tex = nodes.new(BAKERY_TEXTURE_TARGET_TYPE)
             tex.name = BAKERY_TEXTURE_TARGET_NAME
             tex.label = BAKERY_TEXTURE_TARGET_NAME
+            
+            img = self.get_image(BAKERY_DEFAULT_IMAGE.name)
+            tex.image = img
             
         out.is_active_output = True
             
