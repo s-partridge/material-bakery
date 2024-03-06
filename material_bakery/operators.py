@@ -24,8 +24,11 @@ from pprint import pprint
 from material_bakery import properties as p
 
 BAKERY_SHADER_NAME = "Bakery Principled"
-BAKERY_SHADER_TYPE = "ShaderNodeBsdfPrincipled"
+BAKERY_TEXTURE_TARGET_NAME = "Bakery Image Texture"
 BAKERY_OUTPUT_NAME = "Bakery Output"
+
+BAKERY_SHADER_TYPE = "ShaderNodeBsdfPrincipled"
+BAKERY_TEXTURE_TARGET_TYPE = "ShaderNodeTexImage"
 BAKERY_OUTPUT_TYPE = "ShaderNodeOutputMaterial"
 
 #Space between new nodes added to graph
@@ -37,6 +40,7 @@ NODE_MARGIN = Vector((70, 20))
 # TODO: Values are based on interface sizes in Blender 3.6.
 # Principled BSDF was considerably reworked in 4.0 and will require re-evaluation.
 DIM_PRINCIPLED_DEFAULT = Vector((420.0, 1110.0))
+DIM_IMAGE_TEXTURE_DEFAULT = Vector ((420.0, 340.0))
 DIM_OUTPUT_DEFAULT = Vector((245.0, 206.0))
 
 class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
@@ -90,6 +94,13 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
             out.name = BAKERY_OUTPUT_NAME
             out.label = BAKERY_OUTPUT_NAME
             
+        #Add bakery texture target node or use existing.
+        tex = nodes.get(BAKERY_TEXTURE_TARGET_NAME)
+        if tex is None:
+            tex = nodes.new(BAKERY_TEXTURE_TARGET_TYPE)
+            tex.name = BAKERY_TEXTURE_TARGET_NAME
+            tex.label = BAKERY_TEXTURE_TARGET_NAME
+            
         out.is_active_output = True
             
         ui_scale = bpy.context.preferences.system.ui_scale
@@ -98,7 +109,7 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
             out.location = active_output.location + Vector((0, DIM_PRINCIPLED_DEFAULT.y / ui_scale + NODE_MARGIN.y))
         
         shader.location = out.location - Vector((DIM_PRINCIPLED_DEFAULT.x / ui_scale + NODE_MARGIN.x, 0))
-
+        tex.location = shader.location + Vector((0, DIM_IMAGE_TEXTURE_DEFAULT.y / ui_scale + NODE_MARGIN.y))
         #connect principled and output nodes
         mat.node_tree.links.new(out.inputs[0], shader.outputs[0])
         
@@ -114,13 +125,18 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         nodes = mat.node_tree.nodes
 
         #Remove principled node
-        shader = mat.node_tree.nodes.get(BAKERY_SHADER_NAME)
+        shader = nodes.get(BAKERY_SHADER_NAME)
         if shader is not None:
-            mat.node_tree.nodes.remove(shader)
+            nodes.remove(shader)
         #Remove output node
-        out = mat.node_tree.nodes.get(BAKERY_OUTPUT_NAME)
+        out = nodes.get(BAKERY_OUTPUT_NAME)
         if out is not None:
-            mat.node_tree.nodes.remove(out)
+            nodes.remove(out)
+
+        #Remove texture target node
+        tex = nodes.get(BAKERY_TEXTURE_TARGET_NAME)
+        if tex is not None:
+            nodes.remove(tex)
 
         #Get original output node
         output = None
@@ -168,6 +184,7 @@ class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
             if node is not None:
                 print(node.name)
                 pprint(node)
+                print(node.bl_idname)
                 print("Location: ", node.location)
                 print("Dimensions: ", node.dimensions)
             else:
