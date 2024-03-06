@@ -23,6 +23,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="bake.py" />
+    <Compile Include="operators.py" />
     <Compile Include="properties.py" />
     <Compile Include="ui.py" />
     <Compile Include="__init__.py" />

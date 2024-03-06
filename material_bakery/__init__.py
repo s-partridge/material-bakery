@@ -20,8 +20,8 @@ bl_info = {
         "description": "Automate baking multiple maps for materials",
         "author": "Samuel Partridge",
         "version": (0, 1),
-        "blender": (3, 64, 0),
-        "location": "Properties > Render > Advanced Bake",
+        "blender": (3, 6, 4),
+        "location": "Material > Render > Advanced Bake",
         "warning": "", # used for warning icon and text in add-ons panel
         "wiki_url": "http://my.void.url",
         "tracker_url": "http://bugtracker.void.url",
@@ -29,30 +29,37 @@ bl_info = {
         "category": "Render"
         }
 
-if "bpy" in locals():
-    import importlib
-    if "ui" in locals():
-        importlib.reload(ui)
-    if "properties" in locals():
-        importlib.reload(properties)
+_need_reload = "ui" in locals()
 
 import bpy
+from . import ui
+from . import bake
+from . import operators
+from . import properties
+
+if _need_reload:
+    import importlib
+    
+    importlib.reload(ui)
+    importlib.reload(bake)
+    importlib.reload(operators)
+    importlib.reload(properties)
 
 #
 # Add additional functions here
 #
 
 def register():
-    from . import properties
-    from . import ui
-    properties.register()
     ui.register()
+    bake.register()
+    operators.register()
+    properties.register()
 
 def unregister():
-    from . import properties
-    from . import ui
-    properties.unregister()
     ui.unregister()
+    bake.unregister()
+    operators.unregister()
+    properties.unregister()
 
 if __name__ == '__main__':
     register()

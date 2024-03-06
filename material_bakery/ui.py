@@ -21,14 +21,11 @@ from bpy.types import Panel
 # Add additional functions here
 #
 
-class ABPanel(Panel):
+class BAKERY_PT_BakePanel(Panel):
     bl_label = 'Advanced Bake'
-    bl_context = 'render'
-    bl_options = {'DEFAULT_CLOSED'}
-    COMPAT_ENGINES = {'CYCLES'}
-    
-    bl_space_type = 'PROPERTIES'
-    bl_region_type= 'WINDOW'
+    bl_space_type = 'NODE_EDITOR'
+    bl_region_type = 'UI'
+    bl_category = 'Advanced Bake'
 
     def draw(self, context):
         layout = self.layout
@@ -41,16 +38,36 @@ class ABPanel(Panel):
         cbk = scene.render.bake
         rd = scene.render
         
+        self.prop_temp = None
+
         row = self.layout.row()
         row.prop(context.scene, 'my_property')
         
-        layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
+        #layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
+        base_button = layout.operator("bakery.material_debuggery", text="Get Context Info", icon='QUESTION')
+        base_button.query = "CONTEXT"
+        mat_button = layout.operator("bakery.material_debuggery", text="Get Material Info", icon='MATERIAL')
+        mat_button.query = "ACTIVE_MAT"
+        mat_button = layout.operator("bakery.material_debuggery", text="Get Active Node Info", icon='NODETREE')
+        mat_button.query = "ACTIVE_NODE"
+        mat_button = layout.operator("bakery.material_debuggery", text="Get Node Link Info", icon='LINKED')
+        mat_button.query = "NODE_LINKS"
 
-        tex = context.texture
-        layout.template_image(tex, "image", tex.image_user)
+        node_creator = layout.operator("bakery.toggle_nodes", text="Add Bakery Nodes", icon = "QUESTION")
+        node_creator.add_nodes = True
+        node_remover = layout.operator("bakery.toggle_nodes", text="Remove Bakery Nodes", icon = "QUESTION")
+        node_remover.add_nodes = False
+        
+        
+        #tex = context.texture
+        #layout.template_image(tex, "image", tex.image_user)
+        
+        #Access an image texture node, apparently.
+        #row.prop(img_tex_node, "image")
 
-def register():
-    bpy.utils.register_class(ABPanel)
 
-def unregister():
-    bpy.utils.unregister_class(ABPanel)
+classes = (
+    BAKERY_PT_BakePanel,
+)
+
+register, unregister = bpy.utils.register_classes_factory(classes)
