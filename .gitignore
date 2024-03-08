@@ -6,6 +6,9 @@ __pycache__/
 # C extensions
 *.so
 
+.vs/*
+material_bakery.zip
+
 # Distribution / packaging
 .Python
 build/
