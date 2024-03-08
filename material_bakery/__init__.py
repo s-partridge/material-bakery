@@ -17,16 +17,16 @@
 
 bl_info = {
         "name": "Material Bakery",
-        "description": "Automate baking multiple maps for materials",
+        "description": "Automated baking of multiple maps on an object",
         "author": "Samuel Partridge",
         "version": (0, 1),
         "blender": (3, 6, 4),
-        "location": "Material > Render > Advanced Bake",
+        "location": "Node Editor > Sidebar > Advanced Bake",
         "warning": "", # used for warning icon and text in add-ons panel
         "wiki_url": "http://my.void.url",
         "tracker_url": "http://bugtracker.void.url",
         "support": "COMMUNITY",
-        "category": "Render"
+        "category": "Material"
         }
 
 _need_reload = "ui" in locals()
@@ -34,6 +34,8 @@ _need_reload = "ui" in locals()
 import bpy
 from . import ui
 from . import bake
+from . import constants
+from . import functions
 from . import operators
 from . import properties
 
@@ -42,6 +44,8 @@ if _need_reload:
     
     importlib.reload(ui)
     importlib.reload(bake)
+    importlib.reload(constants)
+    importlib.reload(functions)
     importlib.reload(operators)
     importlib.reload(properties)
 

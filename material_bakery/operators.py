@@ -21,33 +21,13 @@ from bpy.props import PointerProperty
 from mathutils import Vector
 
 from pprint import pprint
-from material_bakery import properties as p
+from . import constants
+from .constants import MB_SHADER_NAME, MB_TEXTURE_TARGET_NAME, MB_OUTPUT_NAME
+from .constants import MB_SHADER_TYPE, MB_TEXTURE_TARGET_TYPE, MB_OUTPUT_TYPE
+from .constants import MB_DEFAULT_IMAGE
 
-BAKERY_SHADER_NAME = "Bakery Principled"
-BAKERY_TEXTURE_TARGET_NAME = "Bakery Image Texture"
-BAKERY_OUTPUT_NAME = "Bakery Output"
+from .constants import NODE_MARGIN, DIM_PRINCIPLED_DEFAULT, DIM_IMAGE_TEXTURE_DEFAULT, DIM_OUTPUT_DEFAULT
 
-BAKERY_SHADER_TYPE = "ShaderNodeBsdfPrincipled"
-BAKERY_TEXTURE_TARGET_TYPE = "ShaderNodeTexImage"
-BAKERY_OUTPUT_TYPE = "ShaderNodeOutputMaterial"
-
-class ImageValues():
-    name = "sample-diffuse.png"
-    size = (512, 512)
-    
-BAKERY_DEFAULT_IMAGE = ImageValues()
-
-#Space between new nodes added to graph
-NODE_MARGIN = Vector((70, 20))
-#Default sizes of nodes used by bakery
-# These are currently necessary for organization because newly
-# generated nodes do not have their dimensions generated on creation.
-# Note: these values do not take system UI scale into account.
-# TODO: Values are based on interface sizes in Blender 3.6.
-# Principled BSDF was considerably reworked in 4.0 and will require re-evaluation.
-DIM_PRINCIPLED_DEFAULT = Vector((420.0, 1110.0))
-DIM_IMAGE_TEXTURE_DEFAULT = Vector ((420.0, 340.0))
-DIM_OUTPUT_DEFAULT = Vector((245.0, 206.0))
 
 class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
     bl_idname = "bakery.toggle_nodes"
@@ -60,18 +40,18 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         img = bpy.data.images.get(name)
         
         if img is None:
-            img = bpy.data.images.new(BAKERY_DEFAULT_IMAGE.name, width=BAKERY_DEFAULT_IMAGE.size[0], height=BAKERY_DEFAULT_IMAGE.size[1])
+            img = bpy.data.images.new(MB_DEFAULT_IMAGE.name, width=MB_DEFAULT_IMAGE.size[0], height=MB_DEFAULT_IMAGE.size[1])
             
         return img
 
     def get_active_output(self, nodes):
         for node in nodes:
-            if node.bl_idname == BAKERY_OUTPUT_TYPE and node.is_active_output:
+            if node.bl_idname == MB_OUTPUT_TYPE and node.is_active_output:
                 return node
             
         #If there is no active output, just try to get any output node.
         for node in nodes:
-            if node.bl_idname == BAKERY_OUTPUT_TYPE:
+            if node.bl_idname == MB_OUTPUT_TYPE:
                 return node
             
         return None
@@ -95,27 +75,27 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
             self.output_node_name = ""
             
         #Add bakery principled node or use existing.
-        shader = nodes.get(BAKERY_SHADER_NAME)
+        shader = nodes.get(MB_SHADER_NAME)
         if shader is None:
-            shader = nodes.new(BAKERY_SHADER_TYPE)
-            shader.name = BAKERY_SHADER_NAME
-            shader.label = BAKERY_SHADER_NAME
+            shader = nodes.new(MB_SHADER_TYPE)
+            shader.name = MB_SHADER_NAME
+            shader.label = MB_SHADER_NAME
         
         #Add bakery output node or use existing.
-        out = nodes.get(BAKERY_OUTPUT_NAME)
+        out = nodes.get(MB_OUTPUT_NAME)
         if out is None:
-            out = nodes.new(BAKERY_OUTPUT_TYPE) 
-            out.name = BAKERY_OUTPUT_NAME
-            out.label = BAKERY_OUTPUT_NAME
+            out = nodes.new(MB_OUTPUT_TYPE) 
+            out.name = MB_OUTPUT_NAME
+            out.label = MB_OUTPUT_NAME
             
         #Add bakery texture target node or use existing.
-        tex = nodes.get(BAKERY_TEXTURE_TARGET_NAME)
+        tex = nodes.get(MB_TEXTURE_TARGET_NAME)
         if tex is None:
-            tex = nodes.new(BAKERY_TEXTURE_TARGET_TYPE)
-            tex.name = BAKERY_TEXTURE_TARGET_NAME
-            tex.label = BAKERY_TEXTURE_TARGET_NAME
+            tex = nodes.new(MB_TEXTURE_TARGET_TYPE)
+            tex.name = MB_TEXTURE_TARGET_NAME
+            tex.label = MB_TEXTURE_TARGET_NAME
             
-            img = self.get_image(BAKERY_DEFAULT_IMAGE.name)
+            img = self.get_image(MB_DEFAULT_IMAGE.name)
             tex.image = img
             
         out.is_active_output = True
@@ -142,16 +122,16 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         nodes = mat.node_tree.nodes
 
         #Remove principled node
-        shader = nodes.get(BAKERY_SHADER_NAME)
+        shader = nodes.get(MB_SHADER_NAME)
         if shader is not None:
             nodes.remove(shader)
         #Remove output node
-        out = nodes.get(BAKERY_OUTPUT_NAME)
+        out = nodes.get(MB_OUTPUT_NAME)
         if out is not None:
             nodes.remove(out)
 
         #Remove texture target node
-        tex = nodes.get(BAKERY_TEXTURE_TARGET_NAME)
+        tex = nodes.get(MB_TEXTURE_TARGET_NAME)
         if tex is not None:
             nodes.remove(tex)
 

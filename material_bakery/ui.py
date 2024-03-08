@@ -53,10 +53,12 @@ class BAKERY_PT_BakePanel(Panel):
         mat_button = layout.operator("bakery.material_debuggery", text="Get Node Link Info", icon='LINKED')
         mat_button.query = "NODE_LINKS"
 
-        node_creator = layout.operator("bakery.toggle_nodes", text="Add Bakery Nodes", icon = "QUESTION")
+        node_creator = layout.operator("bakery.toggle_nodes", text="Add Bakery Nodes", icon="QUESTION")
         node_creator.add_nodes = True
-        node_remover = layout.operator("bakery.toggle_nodes", text="Remove Bakery Nodes", icon = "QUESTION")
+        node_remover = layout.operator("bakery.toggle_nodes", text="Remove Bakery Nodes", icon="QUESTION")
         node_remover.add_nodes = False
+        
+        fixed_baker = layout.operator("bakery.bake_fixed", text="Bake Test", icon="TEXTURE")
         
         
         #tex = context.texture

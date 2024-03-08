@@ -17,34 +17,105 @@ import bpy
 from bpy.props import BoolProperty
 from bpy.props import StringProperty
 from bpy.props import PointerProperty
+from bpy.props import CollectionProperty
 from enum import Enum
 
-class BakeType(Enum):
-    #For any channel that uses color values directly: Base color, subsurface color, and emission.
-    RGB = 1
-    #For noncolor data that uses three channels and which is not a normal map.
-    #Subsurface Radius and Tangent
-    #Can also be used to pack three non-color channels together.
-    XYZ = 2
-    #Normal and Clearcoat Normal
-    NORMAL = 3
-    #For everything else. Essentially, non-color single-value channels or bakes,
-    #such as metallic, specular, bumpmaps, roughness, and clearcoat.
-    LINEAR_GRAYSCALE = 4
+from . import constants
+from . import operators
+from . import functions
 
-BAKE_TYPE_DEFAULT = BakeType.LINEAR_GRAYSCALE
+class BakeChannel(bpy.types.PropertyGroup):
+    #Name of the channel. Same as the socket name in the Principled BSDF shader, or "Bump" for bumpmaps.
+    channel_name : StringProperty(default="")
+    #Name of texture file associated with this bake channel.
+    #TODO: Replace this with a reference to an active texture object once I've worked out the syntax.
+    texture_target : StringProperty(default="")
+    #True if socket is connected
+    connected : BoolProperty(default=False)
+    #True if this channel should be included in baking.
+    enabled : BoolProperty(default=False)
+    
+class BakeChannelCollection():
+    channels : bpy.props.CollectionProperty(type=BakeChannel)
+
+    def __init__(self):
+        self.add_channel("Base Color")
+        self.add_channel("Subsurface")
+        self.add_channel("Subsurface Radius")
+        self.add_channel("Subsurface Color")
+        self.add_channel("Subsurface IOR")
+        self.add_channel("Subsurface Anisotropy")
+        self.add_channel("Metallic")
+        self.add_channel("Specular")
+        self.add_channel("Specular Tint")
+        self.add_channel("Roughness")
+        self.add_channel("Anisotropic")
+        self.add_channel("Anisotropic Rotation")
+        self.add_channel("Sheen")
+        self.add_channel("Sheen Tint")
+        self.add_channel("Clearcoat")
+        self.add_channel("Clearcoat Roughness")
+        self.add_channel("IOR")
+        self.add_channel("Transmission")
+        self.add_channel("Transmission Roughness")
+        self.add_channel("Emission")
+        self.add_channel("Emission Strength")
+        self.add_channel("Alpha")
+        #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
+        self.add_channel("Bump")
+        self.add_channel("Normal")
+        self.add_channel("Clearcoat Normal")
+        self.add_channel("Tangent")
+        self.add_channel("Weight")
+
+    def add_channel(self, channel_name, texture_target="", connected=False, enabled=False):
+        #Can I do this?
+        #
+        if self.channels.get(channel_name) is not None:
+            return
+        channel = self.channels.add()
+        #Does this property exist? If it does I don't need channel_name
+        channel.name = channel_name
+        channel.channel_name = channel_name
+        channel.texture_target = texture_target
+        channel.connected = connected
+        channel.enabled = enabled
+
+class BakeChannels(bpy.types.PropertyGroup):
+    base_color : BoolProperty(default=False)
+    subsurface : BoolProperty(default=False)
+    subsurface_radius : BoolProperty(default=False)
+    subsurface_color : BoolProperty(default=False)
+    subsurface_ior : BoolProperty(default=False)
+    subsurface_anisotropy : BoolProperty(default=False)
+    metallic : BoolProperty(default=False)
+    specular : BoolProperty(default=False)
+    specular_tint : BoolProperty(default=False)
+    roughness : BoolProperty(default=False)
+    anisotropic : BoolProperty(default=False)
+    anisotropic_rotation : BoolProperty(default=False)
+    sheen : BoolProperty(default=False)
+    sheen_tint : BoolProperty(default=False)
+    clearcoat : BoolProperty(default=False)
+    clearcoat_roughness : BoolProperty(default=False)
+    ior : BoolProperty(default=False)
+    transmission : BoolProperty(default=False)
+    transmission_roughness : BoolProperty(default=False)
+    emission : BoolProperty(default=False)
+    emission_strength : BoolProperty(default=False)
+    alpha : BoolProperty(default=False)
+    #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
+    bump : BoolProperty(default=False)
+    normal : BoolProperty(default=False)
+    clearcoat_normal : BoolProperty(default=False)
+    tangent : BoolProperty(default=False)
+    weight : BoolProperty(default=False)
 
 class BakeryContext():
     bakes = []
     texture_targets = []
     active_object = None
     active_material = None
-
-class BakePreset(object):
-    def __init__(self):
-        self.name = ""
-        self.channnel_type = BAKE_TYPE_DEFAULT
-        self.texture = None
 
 class BAKERY_OT_BakeMaterial(bpy.types.Operator):
     bl_idname = "bakery.bake_material"
@@ -55,7 +126,111 @@ class BAKERY_OT_BakeMaterial(bpy.types.Operator):
         print("Bake complete")
         
         return {'FINISHED'}
+    
+class BAKERY_OT_FixedBake(bpy.types.Operator):
+    bl_idname = "bakery.bake_fixed"
+    bl_label = "Bake several preset maps for only the active material"
+    
+    channels = functions.principled_base()
+    
+    def init_fixed_channels(self):
+        #Base Color
+        self.channels["Base Color"].connected = True
+        self.channels["Base Color"].enabled = True
+        self.channels["Base Color"].texture = "unified_base_color.png"
+        #Subsurface
+        self.channels["Subsurface"].connected = True
+        self.channels["Subsurface"].enabled = True
+        self.channels["Subsurface"].texture = "unified_subsurface.png"
+        #Subsurface Color
+        self.channels["Subsurface Color"].connected = True
+        self.channels["Subsurface Color"].enabled = True
+        self.channels["Subsurface Color"].texture = "unified_subsurface_color.png" 
+        #Specular
+        self.channels["Specular"].connected = True
+        self.channels["Specular"].enabled = True
+        self.channels["Specular"].texture = "unified_specular.png"
+        #Bump
+        self.channels["Bump"].connected = True
+        self.channels["Bump"].enabled = True
+        self.channels["Bump"].texture = "unified_bump.png"
+    
+    def execute(self, context):
+        active = bpy.context.active_object
+        material_slots = active.material_slots
+        active_mat = active.active_material
+        
+        temp_mat = functions.get_temp_material()
+    
+        print("Configuring object for bake...")
+        print("Active material: ", active_mat.name, "; Temp material: ", temp_mat.name)
+        
+        #Except for active_mat, replace all materials on the target object
+        #with a temporary material during baking.
+        original_materials = []
+        outputs = []
+        for slot in active.material_slots:
+            original_materials.append(slot.material)
+            
+            outputs.append(functions.get_active_material_output(slot.material))
+            functions.add_bakery_nodes(slot.material)
+            
+            if slot.material != active_mat:
+                slot.material = temp_mat
+        
+        print("Beginning bake...")
 
-classes = (BAKERY_OT_BakeMaterial,)
+        for channel in self.channels.values():
+            if channel.enabled != True:
+                continue
+            
+            #Prep each material to bake the current channel.
+            for slot in material_slots:
+                if slot.material == temp_mat:
+                    continue
+                
+                nodes = slot.material.node_tree.nodes
+                #Get a principled shader from the material.
+                #TODO: This will only work if the node has not been renamed.
+                mat_bsdf = nodes.get("Principled BSDF")
+                bake_bsdf = nodes.get(constants.MB_SHADER_NAME)
+                tex_node = nodes.get(constants.MB_TEXTURE_TARGET_NAME)
+                
+                #Remove any existing links from bakery shader.
+                functions.unlink_node_inputs(slot.material.node_tree, bake_bsdf)
+
+                #Trace the inputs from the shader, if any exist.
+                #If they do, create a link between the from_socket
+                #and the correct input socket on bake_bsdf
+
+                links = mat_bsdf.inputs[channel.name].links
+                if len(links) > 0:
+                    from_socket = links[0].from_socket
+                    to_socket = bake_bsdf.inputs[channel.name]
+                    slot.material.node_tree.links.new(from_socket, to_socket)
+                    
+                #If they do not, copy the socket value to bake_bsdf
+                else:
+                    bake_bsdf.inputs[channel.name].default_value = mat_bsdf.inputs[channel.name].default_value
+                    
+            #Initiate bake.
+
+
+        print("Bake complete. Restoring object configuration...")
+        #Iterate over material slots and the copied material list,
+        #Restoring the original state of active.material_slots.
+        for mat_pair in zip(material_slots, original_materials, outputs, strict=True):
+            print("Restoring: ", mat_pair[0].material.name, ' ', mat_pair[1].name, ' ', mat_pair[2])
+            if mat_pair[0].material in [temp_mat, active_mat]:
+                #Reset the material slot
+                mat_pair[0].material = mat_pair[1]
+                #Remove temporary nodes and peset material output
+                functions.remove_bakery_nodes(mat_pair[1], mat_pair[2])
+                print("Removed nodes: ", mat_pair[0].material, ' ', mat_pair[1])
+
+        return {'FINISHED'}
+    
+
+classes = (BakeChannel, BakeChannels, BAKERY_OT_FixedBake, BAKERY_OT_BakeMaterial,)
 
 register, unregister = bpy.utils.register_classes_factory(classes)
