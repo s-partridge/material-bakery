@@ -51,9 +51,9 @@ def unlink_node_inputs(node_tree, node):
             to_remove.append(link)
 
     for link in to_remove:            
-        node.tree.remove(link)
+        node_tree.links.remove(link)
         
-    return to_remove.len()
+    return len(to_remove)
 
 #Remove all output links from a node.
 #Return the number of links removed.
@@ -66,7 +66,7 @@ def unlink_node_outputs(node_tree, node):
     for link in to_remove:            
         node.tree.remove(link)
         
-    return to_remove.len()
+    return len(to_remove)
 
 def get_active_material_output(mat):
     if mat is None:
@@ -116,27 +116,6 @@ def get_temp_material():
     nodes.active = tex_node
     
     return mat
-        
-def set_texture_target(material, texture_name):
-    pass
-
-def bake_active_object(texture_name):
-    target = None
-    
-    active = bpy.context.active_object
-    
-    #Can't do anything if no object is selected.
-    if active == None:
-        return None
-
-    for slot in active.material_slots:
-        mat = slot.material
-        target = mat.node_tree.nodes.get(MB_TEXTURE_TARGET_NAME)
-
-def execute_bakes(active_object, principled_channels):
-    for channel in principled_channels:
-        if channel.enabled:
-            bake_type = channel.type
 
 def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
     if mat is None:
@@ -167,8 +146,8 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         tex.name = MB_TEXTURE_TARGET_NAME
         tex.label = MB_TEXTURE_TARGET_NAME
             
-        img = get_or_generate_image(MB_DEFAULT_IMAGE.name)
-        tex.image = img
+        
+        tex.image = get_or_generate_image(MB_DEFAULT_IMAGE.name)
     
     out.is_active_output = True
             

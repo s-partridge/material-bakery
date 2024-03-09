@@ -81,36 +81,6 @@ class BakeChannelCollection():
         channel.connected = connected
         channel.enabled = enabled
 
-class BakeChannels(bpy.types.PropertyGroup):
-    base_color : BoolProperty(default=False)
-    subsurface : BoolProperty(default=False)
-    subsurface_radius : BoolProperty(default=False)
-    subsurface_color : BoolProperty(default=False)
-    subsurface_ior : BoolProperty(default=False)
-    subsurface_anisotropy : BoolProperty(default=False)
-    metallic : BoolProperty(default=False)
-    specular : BoolProperty(default=False)
-    specular_tint : BoolProperty(default=False)
-    roughness : BoolProperty(default=False)
-    anisotropic : BoolProperty(default=False)
-    anisotropic_rotation : BoolProperty(default=False)
-    sheen : BoolProperty(default=False)
-    sheen_tint : BoolProperty(default=False)
-    clearcoat : BoolProperty(default=False)
-    clearcoat_roughness : BoolProperty(default=False)
-    ior : BoolProperty(default=False)
-    transmission : BoolProperty(default=False)
-    transmission_roughness : BoolProperty(default=False)
-    emission : BoolProperty(default=False)
-    emission_strength : BoolProperty(default=False)
-    alpha : BoolProperty(default=False)
-    #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
-    bump : BoolProperty(default=False)
-    normal : BoolProperty(default=False)
-    clearcoat_normal : BoolProperty(default=False)
-    tangent : BoolProperty(default=False)
-    weight : BoolProperty(default=False)
-
 class BakeryContext():
     bakes = []
     texture_targets = []
@@ -156,6 +126,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         self.channels["Bump"].texture = "unified_bump.png"
     
     def execute(self, context):
+        self.init_fixed_channels()
+        
         active = bpy.context.active_object
         material_slots = active.material_slots
         active_mat = active.active_material
@@ -182,13 +154,18 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
 
         for channel in self.channels.values():
             if channel.enabled != True:
+                print("Skipping disabled channel ", channel.name)
                 continue
             
+            print("Channeling...")
             #Prep each material to bake the current channel.
             for slot in material_slots:
                 if slot.material == temp_mat:
+                    print("Skipping temp.")
                     continue
                 
+                print("Slotting...")
+
                 nodes = slot.material.node_tree.nodes
                 #Get a principled shader from the material.
                 #TODO: This will only work if the node has not been renamed.
@@ -196,26 +173,38 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 bake_bsdf = nodes.get(constants.MB_SHADER_NAME)
                 tex_node = nodes.get(constants.MB_TEXTURE_TARGET_NAME)
                 
+                tex_node.image = functions.get_or_generate_image(channel.texture)
+
                 #Remove any existing links from bakery shader.
                 functions.unlink_node_inputs(slot.material.node_tree, bake_bsdf)
 
                 #Trace the inputs from the shader, if any exist.
                 #If they do, create a link between the from_socket
                 #and the correct input socket on bake_bsdf
-
-                links = mat_bsdf.inputs[channel.name].links
+                
+                source_socket = channel.target_channel_name if channel.name != 'Bump' else 'Normal'
+                links = mat_bsdf.inputs[source_socket].links
                 if len(links) > 0:
                     from_socket = links[0].from_socket
-                    to_socket = bake_bsdf.inputs[channel.name]
+                    to_socket = bake_bsdf.inputs[source_socket]
                     slot.material.node_tree.links.new(from_socket, to_socket)
                     
                 #If they do not, copy the socket value to bake_bsdf
                 else:
-                    bake_bsdf.inputs[channel.name].default_value = mat_bsdf.inputs[channel.name].default_value
+                    print(bake_bsdf.inputs[channel.target_channel_name].default_value)
+                    print(mat_bsdf.inputs[source_socket].default_value)
+                    if channel.name != 'Bump':
+                        bake_bsdf.inputs[channel.target_channel_name].default_value = mat_bsdf.inputs[source_socket].default_value
+                    #Source channel for Bump is Normal, which is a bpy_float list rather than a float and incompatible with bumpmap bakes.
+                    #Since a bumpmap with no input is flat, just set target channel to 0.5.
+                    else:
+                        bake_bsdf.inputs[channel.target_channel_name].default_value = 0.5
                     
             #Initiate bake.
-
-
+            #See documentation for arguments: https://docs.blender.org/api/current/bpy.ops.object.html#bpy.ops.object.bake
+            result = bpy.ops.object.bake(type=channel.blender_bake_type)
+            print("Bake result: ", result)
+            
         print("Bake complete. Restoring object configuration...")
         #Iterate over material slots and the copied material list,
         #Restoring the original state of active.material_slots.
@@ -231,6 +220,6 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         return {'FINISHED'}
     
 
-classes = (BakeChannel, BakeChannels, BAKERY_OT_FixedBake, BAKERY_OT_BakeMaterial,)
+classes = (BakeChannel, BAKERY_OT_FixedBake, BAKERY_OT_BakeMaterial,)
 
 register, unregister = bpy.utils.register_classes_factory(classes)
