@@ -58,7 +58,7 @@ BAKE_TYPE_DEFAULT = BakeType.LINEAR_GRAYSCALE
 class BakeChannel():
     def __init__(self, channel_name:str, source_socket="",
                  bake_type:BakeType=BakeType.LINEAR_GRAYSCALE, texture:str="",
-                 connected:bool=False, enabled:bool=False):
+                 enabled:bool=False):
         
         self.channel_name = channel_name
         self.name = self.channel_name
@@ -98,7 +98,6 @@ class BakeChannel():
         
         self.bake_type = bake_type
         self.texture = texture
-        self.connected = connected
         self.enabled = enabled
 
 #Channels for each socket in the Principled BSDF shader as of Blender 3.6.4,

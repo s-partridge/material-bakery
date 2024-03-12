@@ -105,23 +105,18 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
     
     def init_fixed_channels(self):
         #Base Color
-        self.channels["Base Color"].connected = True
         self.channels["Base Color"].enabled = True
         self.channels["Base Color"].texture = "unified_base_color.png"
         #Subsurface
-        self.channels["Subsurface"].connected = True
         self.channels["Subsurface"].enabled = True
         self.channels["Subsurface"].texture = "unified_subsurface.png"
         #Subsurface Color
-        self.channels["Subsurface Color"].connected = True
         self.channels["Subsurface Color"].enabled = True
         self.channels["Subsurface Color"].texture = "unified_subsurface_color.png" 
         #Specular
-        self.channels["Specular"].connected = True
         self.channels["Specular"].enabled = True
         self.channels["Specular"].texture = "unified_specular.png"
         #Bump
-        self.channels["Bump"].connected = True
         self.channels["Bump"].enabled = True
         self.channels["Bump"].texture = "unified_bump.png"
     
