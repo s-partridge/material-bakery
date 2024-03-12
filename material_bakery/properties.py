@@ -17,13 +17,13 @@
 
 import bpy
 from bpy.types import Scene
-
 from bpy.props import BoolProperty
+
 # from bpy.props import CollectionProperty
 # from bpy.props import EnumProperty
 # from bpy.props import FloatProperty
 # from bpy.props import IntProperty
-from bpy.props import PointerProperty
+# from bpy.props import PointerProperty
 # from bpy.props import StringProperty
 # from bpy.props import PropertyGroup
 
@@ -34,9 +34,17 @@ from bpy.props import PointerProperty
 # This is where you assign any variables you need in your script. Note that they
 # won't always be assigned to the Scene object but it's a good place to start.
 def register():
-    Scene.my_property = BoolProperty(default=True)
-    #Scene.active_shader = PointerProperty(name="Base Shader Node", description="Shader from which to bake", type=bpy.types.ShaderNode)
+    Scene.bake_diffuse = BoolProperty(default=True)
+    Scene.bake_subsurface = BoolProperty(default=True)
+    Scene.bake_subsurface_color = BoolProperty(default=True)
+    Scene.bake_specular = BoolProperty(default=True)
+    Scene.bake_bump = BoolProperty(default=True)
+    Scene.bake_normal = BoolProperty(default=False)
 
 def unregister():
-    del Scene.my_property
-    #del Scene.active_shader
+    del Scene.bake_diffuse
+    del Scene.bake_subsurface
+    del Scene.bake_subsurface_color
+    del Scene.bake_specular
+    del Scene.bake_bump
+    del Scene.bake_normal

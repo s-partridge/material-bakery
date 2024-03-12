@@ -13,7 +13,6 @@ from .constants import DIM_PRINCIPLED_DEFAULT, DIM_OUTPUT_DEFAULT, DIM_IMAGE_TEX
 def principled_base() -> dict:
     return copy.deepcopy(constants.principled_channels)
 
-
 def get_channels_for_principled(node):
     if node is not None and node.bl_idname == 'ShaderNodeBsdfPrincipled':
         channels = principled_base()

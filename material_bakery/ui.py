@@ -37,11 +37,19 @@ class BAKERY_PT_BakePanel(Panel):
         cscene = scene.cycles
         cbk = scene.render.bake
         rd = scene.render
-        
-        self.prop_temp = None
 
         row = self.layout.row()
-        row.prop(context.scene, 'my_property')
+        row.prop(context.scene, 'bake_diffuse')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_subsurface')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_subsurface_color')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_specular')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_bump')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_normal')
         
         #layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
         base_button = layout.operator("bakery.material_debuggery", text="Get Context Info", icon='QUESTION')
