@@ -157,14 +157,14 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 print("Skipping disabled channel ", channel.name)
                 continue
             
-            print("Channeling...")
+            print("Channeling ", channel.name)
             #Prep each material to bake the current channel.
             for slot in material_slots:
                 if slot.material == temp_mat:
                     print("Skipping temp.")
                     continue
                 
-                print("Slotting...")
+                print("Slotting ", slot.material.name)
 
                 nodes = slot.material.node_tree.nodes
                 #Get a principled shader from the material.
@@ -174,6 +174,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 tex_node = nodes.get(constants.MB_TEXTURE_TARGET_NAME)
                 
                 tex_node.image = functions.get_or_generate_image(channel.texture)
+                tex_node.image.colorspace_settings.name = channel.color_space
 
                 #Remove any existing links from bakery shader.
                 functions.unlink_node_inputs(slot.material.node_tree, bake_bsdf)
@@ -182,27 +183,38 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 #If they do, create a link between the from_socket
                 #and the correct input socket on bake_bsdf
                 
-                source_socket = channel.target_channel_name if channel.name != 'Bump' else 'Normal'
-                links = mat_bsdf.inputs[source_socket].links
-                if len(links) > 0:
-                    from_socket = links[0].from_socket
-                    to_socket = bake_bsdf.inputs[source_socket]
-                    slot.material.node_tree.links.new(from_socket, to_socket)
+                nodes.active = tex_node
+                
+                source_socket_name = channel.source_socket
+                if channel.name == 'Bump':
+                    source_node = functions.get_linked_bump_node(mat_bsdf.inputs['Normal'])
                     
-                #If they do not, copy the socket value to bake_bsdf
+                    #If bump channel is selected but no valid node is connected for it,
+                    #Assign a default value for the target channel directly and skip the rest of the loop.
+                    if source_node is None:
+                        print("Bump bake specified, but no bump node was connected to normal! Creating flat bumpmap.")
+                        bake_bsdf.inputs[channel.target_socket].default_value = 0.5
+                        
+                        continue
                 else:
-                    print(bake_bsdf.inputs[channel.target_channel_name].default_value)
-                    print(mat_bsdf.inputs[source_socket].default_value)
-                    if channel.name != 'Bump':
-                        bake_bsdf.inputs[channel.target_channel_name].default_value = mat_bsdf.inputs[source_socket].default_value
-                    #Source channel for Bump is Normal, which is a bpy_float list rather than a float and incompatible with bumpmap bakes.
-                    #Since a bumpmap with no input is flat, just set target channel to 0.5.
-                    else:
-                        bake_bsdf.inputs[channel.target_channel_name].default_value = 0.5
+                    source_node = mat_bsdf
                     
+                source_socket_name
+                source_socket = source_node.inputs[source_socket_name]
+                
+                #If the source socket is connected, make a copy of its link that points to the target socket.
+                #If the source socket is not connected, copy its default value instead.
+                success = functions.duplicate_link_or_value(slot.material.node_tree,
+                                                            source_socket,
+                                                            bake_bsdf.inputs[channel.target_socket])
+                    
+                print(source_node.inputs[channel.source_socket].default_value)
+                print(mat_bsdf.inputs[channel.target_socket].default_value)
+    
             #Initiate bake.
             #See documentation for arguments: https://docs.blender.org/api/current/bpy.ops.object.html#bpy.ops.object.bake
-            result = bpy.ops.object.bake(type=channel.blender_bake_type)
+            print("Active node: ", nodes.active.name, "; Bake mode: ", channel.blender_bake_type)
+            result = bpy.ops.object.bake(type=channel.blender_bake_type, pass_filter={"COLOR"})
             print("Bake result: ", result)
             
         print("Bake complete. Restoring object configuration...")

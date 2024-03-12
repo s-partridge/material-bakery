@@ -56,33 +56,45 @@ class BakeType(Enum):
 BAKE_TYPE_DEFAULT = BakeType.LINEAR_GRAYSCALE
 
 class BakeChannel():
-    def __init__(self, channel_name:str,
-                 bake_type:BakeType, texture:str,
-                 connected:bool, enabled:bool):
+    def __init__(self, channel_name:str, source_socket="",
+                 bake_type:BakeType=BakeType.LINEAR_GRAYSCALE, texture:str="",
+                 connected:bool=False, enabled:bool=False):
         
         self.channel_name = channel_name
         self.name = self.channel_name
+        self.source_socket = self.name if source_socket == "" else source_socket
         
+        #This has nothing to do with baking, of course, but low-resolution textures tend to look
+        #blocky if they don't use some interpolation other than linear.
+        #I find smart interpolation tends to produce the best results, but YMMV. There will always be artifacts.
+        self.interpolation = 'Smart'
+
         if bake_type == BakeType.RGB:
-            self.target_channel_name = "Base Color"
+            self.target_socket = "Base Color"
             self.blender_bake_type = "DIFFUSE"
+            self.color_space = "sRGB"
         elif bake_type == BakeType.LINEAR_GRAYSCALE:
-            self.target_channel_name = "Roughness"
+            self.target_socket = "Roughness"
             self.blender_bake_type = "ROUGHNESS"
+            self.color_space = "Non-Color"
         elif bake_type == BakeType.NORMAL:
-            self.target_channel_name = "Normal"
+            self.target_socket = "Normal"
             self.blender_bake_type = "NORMAL"
+            self.color_space = "Non-Color"
         #This may not work. I don't think diffuse bakes are meant for linear values,
         #So I may need to come up with a different approach for these.
         elif bake_type == BakeType.ONE_CHANNEL_XYZ:
-            self.target_channel_name = "Base Color"
+            self.target_socket = "Base Color"
             self.blender_bake_type = "DIFFUSE"
+            self.color_space = "sRGB"
         elif bake_type in [BakeType.THREE_CHANNEL_X, BakeType.THREE_CHANNEL_Y, BakeType.THREE_CHANNEL_Z]:
-            self.target_channel_name = "Roughness"
+            self.target_socket = "Roughness"
             self.blender_bake_type = "ROUGHNESS"
+            self.color_space = "Non-Color"
         else:
-            self.target_channel_name = "Roughness"
+            self.target_socket = "Roughness"
             self.blender_bake_type = "ROUGHNESS"
+            self.color_space = "Non-Color"
         
         self.bake_type = bake_type
         self.texture = texture
@@ -92,37 +104,37 @@ class BakeChannel():
 #Channels for each socket in the Principled BSDF shader as of Blender 3.6.4,
 #Plus an additional channel for bumpmapping.
 principled_channels = {
-    "Base Color" : BakeChannel("Base Color", BakeType.RGB, "", False, False),
-    "Subsurface" : BakeChannel("Subsurface", BakeType.LINEAR_GRAYSCALE, "", False, False),
+    "Base Color" : BakeChannel("Base Color", bake_type=BakeType.RGB),
+    "Subsurface" : BakeChannel("Subsurface", bake_type=BakeType.LINEAR_GRAYSCALE),
     #Subsurface radius uses separate channels for RGB, but they are measures of distance, not color intensity.
-    "Subsurface Radius" : BakeChannel("Subsurface Radius", BakeType.ONE_CHANNEL_XYZ, "", False, False),
-    "Subsurface Color" : BakeChannel("Subsurface Color", BakeType.RGB, "", False, False),
-    "Subsurface IOR" : BakeChannel("Subsurface IOR", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Subsurface Anisotropy" : BakeChannel("Subsurface Anisotropy", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Metallic" : BakeChannel("Metallic", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Specular" : BakeChannel("Specular", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Specular Tint" : BakeChannel("Specular Tint", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Roughness" : BakeChannel("Roughness", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Anisotropic" : BakeChannel("Anisotropic", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Anisotropic Rotation" : BakeChannel("Anisotropic Rotation", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Sheen" : BakeChannel("Sheen", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Sheen Tint" : BakeChannel("Sheen Tint", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Clearcoat" : BakeChannel("Clearcoat", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Clearcoat Rougness" : BakeChannel("Clearcoat Roughness", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "IOR" : BakeChannel("IOR", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Transmission" : BakeChannel("Transmission", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Transmission Roughness" : BakeChannel("Transmission Roughness", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Emission" : BakeChannel("Emission", BakeType.RGB, "", False, False),
+    "Subsurface Radius" : BakeChannel("Subsurface Radius", bake_type=BakeType.ONE_CHANNEL_XYZ),
+    "Subsurface Color" : BakeChannel("Subsurface Color", bake_type=BakeType.RGB),
+    "Subsurface IOR" : BakeChannel("Subsurface IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Subsurface Anisotropy" : BakeChannel("Subsurface Anisotropy", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Metallic" : BakeChannel("Metallic", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Specular" : BakeChannel("Specular", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Specular Tint" : BakeChannel("Specular Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Roughness" : BakeChannel("Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Anisotropic" : BakeChannel("Anisotropic", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Anisotropic Rotation" : BakeChannel("Anisotropic Rotation", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Sheen" : BakeChannel("Sheen", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Sheen Tint" : BakeChannel("Sheen Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Clearcoat" : BakeChannel("Clearcoat", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Clearcoat Rougness" : BakeChannel("Clearcoat Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "IOR" : BakeChannel("IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Transmission" : BakeChannel("Transmission", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Transmission Roughness" : BakeChannel("Transmission Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Emission" : BakeChannel("Emission", bake_type=BakeType.RGB),
     #Emission strength is probably not a good candidate for bakes. It's not bounded by 0.0-1.0 or 0-255.
-    "Emission Strength" : BakeChannel("Emission Strength", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Alpha" : BakeChannel("Alpha", BakeType.LINEAR_GRAYSCALE, "", False, False),
+    "Emission Strength" : BakeChannel("Emission Strength", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Alpha" : BakeChannel("Alpha", bake_type=BakeType.LINEAR_GRAYSCALE),
     #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
-    "Bump" : BakeChannel("Bump", BakeType.LINEAR_GRAYSCALE, "", False, False),
-    "Normal" : BakeChannel("Normal", BakeType.NORMAL, "", False, False),
-    "Clearcoat Normal" : BakeChannel("Clearcoat Normal", BakeType.NORMAL, "", False, False),
-    "Tangent" : BakeChannel("Tangent", BakeType.ONE_CHANNEL_XYZ, "", False, False),
+    "Bump" : BakeChannel("Bump", source_socket="Height", bake_type=BakeType.LINEAR_GRAYSCALE),
+    "Normal" : BakeChannel("Normal", bake_type=BakeType.NORMAL),
+    "Clearcoat Normal" : BakeChannel("Clearcoat Normal", bake_type=BakeType.NORMAL),
+    "Tangent" : BakeChannel("Tangent", bake_type=BakeType.ONE_CHANNEL_XYZ),
     #I'm not actually sure what "weight" is? It shows up as an input socket, but is not visible in the UI.
     #Maybe its the value that's used to mute nodes.
-    "Weight" : BakeChannel("Weight", BakeType.LINEAR_GRAYSCALE, "", False, False),
+    "Weight" : BakeChannel("Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
 }
 

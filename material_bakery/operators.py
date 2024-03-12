@@ -179,9 +179,8 @@ class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
         elif self.query == "ACTIVE_NODE":
             node = bpy.context.active_node
             if node is not None:
-                print(node.name)
                 pprint(node)
-                print(node.bl_idname)
+                print("node.name=", node.name, "; node.bl_idname=", node.bl_idname)
                 print("Location: ", node.location)
                 print("Dimensions: ", node.dimensions)
             else:

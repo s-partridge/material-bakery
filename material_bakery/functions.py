@@ -39,7 +39,7 @@ def get_or_generate_image(name):
         
     if img is None:
         img = bpy.data.images.new(name, width=MB_DEFAULT_IMAGE.size[0], height=MB_DEFAULT_IMAGE.size[1])
-            
+
     return img
 
 #Remove all input links from a node.
@@ -67,6 +67,62 @@ def unlink_node_outputs(node_tree, node):
         node.tree.remove(link)
         
     return len(to_remove)
+
+#Given a node socket, return the first node connected to it,
+#Or None, if no link exists.
+def get_node_from_input(socket) -> bpy.types.ShaderNode | None:
+    links = socket.links
+        
+    if len(links) > 0:
+        return links[0].from_node
+    
+    return None
+
+#Given a node or node socket, find a bump node connected to one of its inputs,
+#Or None, if no bump node is found.
+def get_linked_bump_node(source) -> bpy.types.ShaderNode | None:
+    if hasattr(source, "inputs"):
+        inputs = source.inputs
+    elif hasattr(source, "links"):
+        inputs = [source]    
+    else:
+        raise TypeError("TypeError: functions.get_linked_bump_node: Expected ShaderNode or NodeSocket, got: " + str(source))
+    
+    for socket in inputs:
+        links = socket.links
+        
+        for link in links:
+            next_node = link.from_node
+            
+            if next_node.bl_idname == "ShaderNodeBump":
+                return next_node
+            else:
+                return get_linked_bump_node(next_node)
+        
+    return None
+
+#Get first link in source_socket, where link.to_socket == source_socket. If found, create a 
+# new link between link.from_socket and target_socket.
+# If no link is found, and the value types are compatible,
+# copy the default value from source_socket to target_socket.
+def duplicate_link_or_value(node_tree, source_socket, target_socket):
+    links = source_socket.links
+    
+    if len(links) > 0:
+        link = links[0]
+        node_tree.links.new(link.from_socket, target_socket)
+        return True
+    
+    success = False
+    try:
+        target_socket.default_value = source_socket.default_value
+        success = True
+        
+    except TypeError as e:
+        print("functions.duplicate_link_or_value(): No link found on source_socket, and target_socket is of incompatible type.")
+        print(e)
+        
+    return success
 
 def get_active_material_output(mat):
     if mat is None:
@@ -125,6 +181,8 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         
     active_output = get_active_material_output(mat)
             
+    just_added = False
+
     #Add bakery principled node or use existing.
     shader = nodes.get(MB_SHADER_NAME)
     if shader is None:
@@ -132,12 +190,16 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         shader.name = MB_SHADER_NAME
         shader.label = MB_SHADER_NAME
         
+        just_added = True
+        
     #Add bakery output node or use existing.
     out = nodes.get(MB_OUTPUT_NAME)
     if out is None:
         out = nodes.new(MB_OUTPUT_TYPE) 
         out.name = MB_OUTPUT_NAME
         out.label = MB_OUTPUT_NAME
+        
+        just_added = True
             
     #Add bakery texture target node or use existing.
     tex = nodes.get(MB_TEXTURE_TARGET_NAME)
@@ -145,12 +207,17 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         tex = nodes.new(MB_TEXTURE_TARGET_TYPE)
         tex.name = MB_TEXTURE_TARGET_NAME
         tex.label = MB_TEXTURE_TARGET_NAME
-            
         
         tex.image = get_or_generate_image(MB_DEFAULT_IMAGE.name)
+        
+        just_added = True
     
     out.is_active_output = True
             
+    #Return without rearranging nodes if they already existed in this shader.
+    if just_added != True:
+        return shader
+
     ui_scale = bpy.context.preferences.system.ui_scale
     #Organize nodes
     if active_output is not None:
