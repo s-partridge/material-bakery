@@ -11,6 +11,8 @@ MB_OUTPUT_TYPE = "ShaderNodeOutputMaterial"
 
 MB_TEXTURE_THROWAWAY_NAME = "Unused Image"
 
+MB_TEXTURE_DEFAULT_PREFIX = "bake_"
+
 #Space between new nodes added to graph
 NODE_MARGIN = Vector((70, 20))
 #Default sizes of nodes used by bakery
@@ -24,11 +26,15 @@ DIM_IMAGE_TEXTURE_DEFAULT = Vector ((420.0, 340.0))
 DIM_OUTPUT_DEFAULT = Vector((245.0, 206.0))
 
 class ImageValues():
-    def __init__(self, name="sample-diffuse.png", size=(512,512)):
+    def __init__(self, name="sample-diffuse.png", size=(512,512), color_space="sRGB", interpolation="Smart"):
         self.name = name
         self.size = size
-    
+        self.color_space = color_space
+        self.interpolation = interpolation
+
 MB_DEFAULT_IMAGE = ImageValues()
+MB_DEFAULT_GRAYSCALE_IMAGE = ImageValues(color_space="Non-Color")
+
 #Used as a target for materials that don't actually require baking.
 #There seems to be no way to only bake one material on a target object, so the options are
 #either to temporarily disconnect materials from the active object, or target a small, junk texture.
@@ -63,7 +69,7 @@ class BakeChannel():
         self.channel_name = channel_name
         self.name = self.channel_name
         self.source_socket = self.name if source_socket == "" else source_socket
-        
+
         #This has nothing to do with baking, of course, but low-resolution textures tend to look
         #blocky if they don't use some interpolation other than linear.
         #I find smart interpolation tends to produce the best results, but YMMV. There will always be artifacts.
@@ -97,7 +103,7 @@ class BakeChannel():
             self.color_space = "Non-Color"
         
         self.bake_type = bake_type
-        self.texture = texture
+        self.texture = texture if texture != "" else MB_TEXTURE_DEFAULT_PREFIX + self.name + ".png"
         self.enabled = enabled
 
 #Channels for each socket in the Principled BSDF shader as of Blender 3.6.4,
