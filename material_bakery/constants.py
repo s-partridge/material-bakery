@@ -1,17 +1,33 @@
+# Material Bakery Copyright 2024 Samuel Partridge (samuelpartridge@gmail.com)
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTIBILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+# General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+import bpy
 from enum import Enum
 from mathutils import Vector
 
-MB_SHADER_NAME = "Bakery Principled"
-MB_TEXTURE_TARGET_NAME = "Bakery Image Texture"
-MB_OUTPUT_NAME = "Bakery Output"
+SHADER_NODE_NAME = "Bakery Principled"
+IMAGE_TEXTURE_NODE_NAME = "Bakery Image Texture"
+OUTPUT_NODE_NAME = "Bakery Output"
 
-MB_SHADER_TYPE = "ShaderNodeBsdfPrincipled"
-MB_TEXTURE_TARGET_TYPE = "ShaderNodeTexImage"
-MB_OUTPUT_TYPE = "ShaderNodeOutputMaterial"
+SHADER_NODE_TYPE = "ShaderNodeBsdfPrincipled"
+IMAGE_TEXTURE_NODE_TYPE = "ShaderNodeTexImage"
+OUTPUT_NODE_TYPE = "ShaderNodeOutputMaterial"
 
-MB_TEXTURE_THROWAWAY_NAME = "Unused Image"
+TEMP_TEXTURE_NAME = "Discard After Bake"
 
-MB_TEXTURE_DEFAULT_PREFIX = "bake_"
+TEXTURE_PREFIX = "bake_"
 
 #Space between new nodes added to graph
 NODE_MARGIN = Vector((70, 20))
@@ -21,9 +37,9 @@ NODE_MARGIN = Vector((70, 20))
 # Note: these values do not take system UI scale into account.
 # TODO: Values are based on interface sizes in Blender 3.6.
 # Principled BSDF was considerably reworked in 4.0 and will require re-evaluation.
-DIM_PRINCIPLED_DEFAULT = Vector((420.0, 1110.0))
-DIM_IMAGE_TEXTURE_DEFAULT = Vector ((420.0, 340.0))
-DIM_OUTPUT_DEFAULT = Vector((245.0, 206.0))
+PRINCIPLED_BASE_SIZE = Vector((420.0, 1110.0))
+IMAGE_TEXTURE_BASE_SIZE = Vector ((420.0, 340.0))
+OUTPUT_DEFAULT_SIZE = Vector((245.0, 206.0))
 
 class ImageValues():
     def __init__(self, name="sample-diffuse.png", size=(512,512), color_space="sRGB", interpolation="Smart"):
@@ -32,15 +48,8 @@ class ImageValues():
         self.color_space = color_space
         self.interpolation = interpolation
 
-MB_DEFAULT_IMAGE = ImageValues()
-MB_DEFAULT_GRAYSCALE_IMAGE = ImageValues(color_space="Non-Color")
-
-#Used as a target for materials that don't actually require baking.
-#There seems to be no way to only bake one material on a target object, so the options are
-#either to temporarily disconnect materials from the active object, or target a small, junk texture.
-#Disconnecting materials is riskier because if something goes wrong they may not reconnect correctly.
-#However, that would also bypass some issues with linked materials (which cannot be modified)
-BAKERY_THROWAWAY_IMAGE = ImageValues(name="unused Image", size=(16,16))
+IMAGE_TEMPLATE = ImageValues()
+IMAGE_TEMPLATE_GRAYSCALE = ImageValues(color_space="Non-Color")
 
 class BakeType(Enum):
     #For any channel that uses color values directly: Base color, subsurface color, and emission.
@@ -103,43 +112,106 @@ class BakeChannel():
             self.color_space = "Non-Color"
         
         self.bake_type = bake_type
-        self.texture = texture if texture != "" else MB_TEXTURE_DEFAULT_PREFIX + self.name + ".png"
+        self.texture = texture if texture != "" else TEXTURE_PREFIX + self.name + ".png"
         self.enabled = enabled
 
-#Channels for each socket in the Principled BSDF shader as of Blender 3.6.4,
-#Plus an additional channel for bumpmapping.
-principled_channels = {
-    "Base Color" : BakeChannel("Base Color", bake_type=BakeType.RGB),
-    "Subsurface" : BakeChannel("Subsurface", bake_type=BakeType.LINEAR_GRAYSCALE),
-    #Subsurface radius uses separate channels for RGB, but they are measures of distance, not color intensity.
-    "Subsurface Radius" : BakeChannel("Subsurface Radius", bake_type=BakeType.ONE_CHANNEL_XYZ),
-    "Subsurface Color" : BakeChannel("Subsurface Color", bake_type=BakeType.RGB),
-    "Subsurface IOR" : BakeChannel("Subsurface IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Subsurface Anisotropy" : BakeChannel("Subsurface Anisotropy", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Metallic" : BakeChannel("Metallic", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Specular" : BakeChannel("Specular", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Specular Tint" : BakeChannel("Specular Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Roughness" : BakeChannel("Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Anisotropic" : BakeChannel("Anisotropic", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Anisotropic Rotation" : BakeChannel("Anisotropic Rotation", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Sheen" : BakeChannel("Sheen", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Sheen Tint" : BakeChannel("Sheen Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Clearcoat" : BakeChannel("Clearcoat", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Clearcoat Rougness" : BakeChannel("Clearcoat Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "IOR" : BakeChannel("IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Transmission" : BakeChannel("Transmission", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Transmission Roughness" : BakeChannel("Transmission Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Emission" : BakeChannel("Emission", bake_type=BakeType.RGB),
-    #Emission strength is probably not a good candidate for bakes. It's not bounded by 0.0-1.0 or 0-255.
-    "Emission Strength" : BakeChannel("Emission Strength", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Alpha" : BakeChannel("Alpha", bake_type=BakeType.LINEAR_GRAYSCALE),
-    #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
-    "Bump" : BakeChannel("Bump", source_socket="Height", bake_type=BakeType.LINEAR_GRAYSCALE),
-    "Normal" : BakeChannel("Normal", bake_type=BakeType.NORMAL),
-    "Clearcoat Normal" : BakeChannel("Clearcoat Normal", bake_type=BakeType.NORMAL),
-    "Tangent" : BakeChannel("Tangent", bake_type=BakeType.ONE_CHANNEL_XYZ),
-    #I'm not actually sure what "weight" is? It shows up as an input socket, but is not visible in the UI.
-    #Maybe its the value that's used to mute nodes.
-    "Weight" : BakeChannel("Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
-}
 
+#Check python version. Available channels depend on this.
+if bpy.app.version < (4, 0, 0):
+    #Channels for each socket in the Principled BSDF shader as of Blender 3.6.4,
+    #Plus an additional channel for bumpmapping.
+    principled_channels = {
+        "Base Color" : BakeChannel("Base Color", bake_type=BakeType.RGB),
+        "Subsurface" : BakeChannel("Subsurface", bake_type=BakeType.LINEAR_GRAYSCALE),
+        #Subsurface radius uses separate channels for RGB, but they are measures of distance, not color intensity.
+        "Subsurface Radius" : BakeChannel("Subsurface Radius", bake_type=BakeType.ONE_CHANNEL_XYZ),
+        "Subsurface Color" : BakeChannel("Subsurface Color", bake_type=BakeType.RGB),
+        "Subsurface IOR" : BakeChannel("Subsurface IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Subsurface Anisotropy" : BakeChannel("Subsurface Anisotropy", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Metallic" : BakeChannel("Metallic", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Specular" : BakeChannel("Specular", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Specular Tint" : BakeChannel("Specular Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Roughness" : BakeChannel("Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Anisotropic" : BakeChannel("Anisotropic", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Anisotropic Rotation" : BakeChannel("Anisotropic Rotation", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Sheen" : BakeChannel("Sheen", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Sheen Tint" : BakeChannel("Sheen Tint", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Clearcoat" : BakeChannel("Clearcoat", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Clearcoat Rougness" : BakeChannel("Clearcoat Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "IOR" : BakeChannel("IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Transmission" : BakeChannel("Transmission", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Transmission Roughness" : BakeChannel("Transmission Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Emission" : BakeChannel("Emission", bake_type=BakeType.RGB),
+        #Emission strength is probably not a good candidate for bakes. It's not bounded by 0.0-1.0 or 0-255.
+        "Emission Strength" : BakeChannel("Emission Strength", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Alpha" : BakeChannel("Alpha", bake_type=BakeType.LINEAR_GRAYSCALE),
+        #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
+        "Bump" : BakeChannel("Bump", source_socket="Height", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Normal" : BakeChannel("Normal", bake_type=BakeType.NORMAL),
+        "Clearcoat Normal" : BakeChannel("Clearcoat Normal", bake_type=BakeType.NORMAL),
+        "Tangent" : BakeChannel("Tangent", bake_type=BakeType.ONE_CHANNEL_XYZ),
+        #I'm not actually sure what "weight" is? It shows up as an input socket, but is not visible in the UI.
+        #Maybe its the value that's used to mute nodes.
+        "Weight" : BakeChannel("Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+    }
+
+else:
+    #Channels for Blender 4.0+
+    principled_channels = {
+        "Base Color" : BakeChannel("Base Color", bake_type=BakeType.RGB),
+        "Metallic" : BakeChannel("Metallic", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Roughness" : BakeChannel("Roughness", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "IOR" : BakeChannel("IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Alpha" : BakeChannel("Alpha", bake_type=BakeType.LINEAR_GRAYSCALE),
+        #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
+        "Bump" : BakeChannel("Bump", source_socket="Height", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Normal" : BakeChannel("Normal", bake_type=BakeType.NORMAL),
+        #I'm not actually sure what "weight" is? It shows up as an input socket, but is not visible in the UI.
+        #Maybe its the value that's used to mute nodes.
+        "Weight" : BakeChannel("Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+        
+        #Subsurface Weight appears to have replaced Subsurface in 4.0, but it seems recommended 
+        #to largely be used as a binary switch to turn subsurface completely on or off.
+        #Actual control of subsurface values is done with Subsurface Scale.
+        "Subsurface Weight" : BakeChannel("Subsurface Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+        #Subsurface radius uses separate channels for RGB, but they are measures of distance, not color intensity.
+        "Subsurface Radius" : BakeChannel("Subsurface Radius", bake_type=BakeType.ONE_CHANNEL_XYZ),
+        
+        #IMPORTANT:
+        #This channel is gone in 4.0; apparently it was blended internally with base color in past versions.
+        #Old materials ported to 4.0 place a mix node connected to base color, mixing old base and subsurface
+        #colors together separately. I may add support for building separate bakes of mixed colors later.
+        #"Subsurface Color" : BakeChannel("Subsurface Color", bake_type=BakeType.RGB),
+
+        #IMPORTANT: Old materials ported to 4.0 link nodes previously connected to Subsurface to this socket.
+        "Subsurface Scale" : BakeChannel("Subsurface Scale", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Subsurface IOR" : BakeChannel("Subsurface IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Subsurface Anisotropy" : BakeChannel("Subsurface Anisotropy", bake_type=BakeType.LINEAR_GRAYSCALE),
+        
+        #Renamed from Specular in 4.0. Old materials connect specular inputs to this socket.
+        "Specular IOR Level" : BakeChannel("Specular IOR Level", bake_type=BakeType.LINEAR_GRAYSCALE),
+        #IMPORTANT: Specular Tint is now an RGB value.
+        "Specular Tint" : BakeChannel("Specular Tint", bake_type=BakeType.RGB),
+        "Anisotropic" : BakeChannel("Anisotropic", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Anisotropic Rotation" : BakeChannel("Anisotropic Rotation", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Tangent" : BakeChannel("Tangent", bake_type=BakeType.ONE_CHANNEL_XYZ),
+        
+        #Renamed from Transmission in 4.0.
+        "Transmission Weight" : BakeChannel("Transmission Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+        
+        #Clearcoat is now just Coat in 4.0, probably because it can be colored now.
+        "Coat Weight" : BakeChannel("Coat Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Coat IOR" : BakeChannel("Coat IOR", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Coat Tint" : BakeChannel("Coat Tint", bake_type=BakeType.RGB),
+        "Coat Normal" : BakeChannel("Coat Normal", bake_type=BakeType.NORMAL),
+        
+        #Renamed from Sheen in 4.0.
+        "Sheen Weight" : BakeChannel("Sheen Weight", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Sheen Roughness" : BakeChannel("Sheen", bake_type=BakeType.LINEAR_GRAYSCALE),
+        "Sheen Tint" : BakeChannel("Sheen Tint", bake_type=BakeType.RGB),
+        
+        #Renamed from Emission in 4.0.
+        "Emission Color" : BakeChannel("Emission", bake_type=BakeType.RGB),
+        #Emission strength is probably not a good candidate for bakes. It's not bounded by 0.0-1.0 or 0-255.
+        "Emission Strength" : BakeChannel("Emission Strength", bake_type=BakeType.LINEAR_GRAYSCALE),
+    }

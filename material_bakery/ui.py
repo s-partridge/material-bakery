@@ -2,9 +2,10 @@
 #
 # Blender Add-on Template Contributor(s): Aaron Powell (aaron@lunadigital.tv)
 #
-# The following code is a derivate work of the original code from the
-# Blender Add-on Template, which is licensed under GPLv3. This code is therefore
-# also licensed under the terms of the GNU Public License, version 3.
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 3 of the License, or
+# (at your option) any later version.
 #
 # This program is distributed in the hope that it will be useful, but
 # WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -42,14 +43,18 @@ class BAKERY_PT_BakePanel(Panel):
         row.prop(context.scene, 'bake_diffuse')
         row = self.layout.row()
         row.prop(context.scene, 'bake_subsurface')
-        row = self.layout.row()
-        row.prop(context.scene, 'bake_subsurface_color')
+        #Only present this option before 4.0
+        if bpy.app.version < (4, 0, 0):
+            row = self.layout.row()
+            row.prop(context.scene, 'bake_subsurface_color')
         row = self.layout.row()
         row.prop(context.scene, 'bake_specular')
         row = self.layout.row()
         row.prop(context.scene, 'bake_bump')
         row = self.layout.row()
         row.prop(context.scene, 'bake_normal')
+        row = self.layout.row()
+        row.prop(context.scene, 'bake_prefix')
         
         #layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
         base_button = layout.operator("bakery.material_debuggery", text="Get Context Info", icon='QUESTION')

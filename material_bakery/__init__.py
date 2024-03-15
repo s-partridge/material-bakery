@@ -19,7 +19,7 @@ bl_info = {
         "name": "Material Bakery",
         "description": "Automated baking of multiple maps on an object",
         "author": "Samuel Partridge",
-        "version": (0, 1),
+        "version": (0, 1, 1),
         "blender": (3, 6, 4),
         "location": "Node Editor > Sidebar > Advanced Bake",
         "warning": "", # used for warning icon and text in add-ons panel
@@ -29,7 +29,7 @@ bl_info = {
         "category": "Material"
         }
 
-_need_reload = "ui" in locals()
+_needs_reload = "ui" in locals()
 
 import bpy
 from . import ui
@@ -39,7 +39,7 @@ from . import functions
 from . import operators
 from . import properties
 
-if _need_reload:
+if _needs_reload:
     import importlib
     
     importlib.reload(ui)

@@ -1,14 +1,29 @@
+# Material Bakery Copyright 2024 Samuel Partridge (samuelpartridge@gmail.com)
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful, but
+# WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTIBILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+# General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program. If not, see <http://www.gnu.org/licenses/>.
+
 import bpy
 import copy
 
 from mathutils import Vector
 
 from . import constants
-from .constants import MB_SHADER_NAME, MB_TEXTURE_TARGET_NAME, MB_OUTPUT_NAME
-from .constants import MB_SHADER_TYPE, MB_TEXTURE_TARGET_TYPE, MB_OUTPUT_TYPE
-from .constants import MB_DEFAULT_IMAGE
+from .constants import SHADER_NODE_NAME, IMAGE_TEXTURE_NODE_NAME, OUTPUT_NODE_NAME
+from .constants import SHADER_NODE_TYPE, IMAGE_TEXTURE_NODE_TYPE, OUTPUT_NODE_TYPE
+from .constants import IMAGE_TEMPLATE
 
-from .constants import DIM_PRINCIPLED_DEFAULT, DIM_OUTPUT_DEFAULT, DIM_IMAGE_TEXTURE_DEFAULT, NODE_MARGIN
+from .constants import PRINCIPLED_BASE_SIZE, OUTPUT_DEFAULT_SIZE, IMAGE_TEXTURE_BASE_SIZE, NODE_MARGIN
 
 def principled_base() -> dict:
     return copy.deepcopy(constants.principled_channels)
@@ -22,13 +37,11 @@ def get_channels_for_principled(node):
                 channels[input_socket.name].connected = True    
 
 #Return an image texture intended to hold useless bake data.
-def get_throwaway_image(self, name="Unused Image"):
+def get_throwaway_image(self, name=constants.TEMP_TEXTURE_NAME):
         img = bpy.data.images.get(name)
         
         if img is None:
-            img = bpy.data.images.new(constants.BAKERY_THROWAWAY_IMAGE.name,
-                                      width=constants.BAKERY_THROWAWAY_IMAGE.size[0],
-                                      height=constants.BAKERY_THROWAWAY_IMAGE.size[1])
+            img = bpy.data.images.new(name, 16, 16)
             
         return img
 
@@ -37,7 +50,7 @@ def get_or_generate_image(name):
     img = bpy.data.images.get(name)
         
     if img is None:
-        img = bpy.data.images.new(name, width=MB_DEFAULT_IMAGE.size[0], height=MB_DEFAULT_IMAGE.size[1])
+        img = bpy.data.images.new(name, width=IMAGE_TEMPLATE.size[0], height=IMAGE_TEMPLATE.size[1])
 
     return img
 
@@ -130,12 +143,12 @@ def get_active_material_output(mat):
     nodes = mat.node_tree.nodes
     
     for node in nodes:
-        if node.bl_idname == MB_OUTPUT_TYPE and node.is_active_output:
+        if node.bl_idname == OUTPUT_NODE_TYPE and node.is_active_output:
             return node
             
     #If there is no active output, just try to get any output node.
     for node in nodes:
-        if node.bl_idname == MB_OUTPUT_TYPE:
+        if node.bl_idname == OUTPUT_NODE_TYPE:
             return node
 
 def get_temp_material():
@@ -152,17 +165,17 @@ def get_temp_material():
     shader = nodes['Principled BSDF']
     
     #Ensure the material has a texture node, and that it is set correctly.
-    tex_node = nodes.get(constants.MB_TEXTURE_THROWAWAY_NAME)
+    tex_node = nodes.get(constants.TEMP_TEXTURE_NAME)
     if tex_node is None:
-        tex_node = nodes.new(constants.MB_TEXTURE_TARGET_TYPE)
-        tex_node.name = constants.MB_TEXTURE_THROWAWAY_NAME
-        tex_node.label = constants.MB_TEXTURE_THROWAWAY_NAME
+        tex_node = nodes.new(constants.IMAGE_TEXTURE_NODE_TYPE)
+        tex_node.name = constants.TEMP_TEXTURE_NAME
+        tex_node.label = constants.TEMP_TEXTURE_NAME
             
-        img = get_throwaway_image(constants.BAKERY_THROWAWAY_IMAGE.name)
+        img = get_throwaway_image(constants.TEMP_TEXTURE_NAME)
         tex_node.image = img
         
         ui_scale = bpy.context.preferences.system.ui_scale
-        tex_node.location = shader.location + Vector((0, constants.DIM_IMAGE_TEXTURE_DEFAULT.y / ui_scale + constants.NODE_MARGIN.y))
+        tex_node.location = shader.location + Vector((0, constants.IMAGE_TEXTURE_BASE_SIZE.y / ui_scale + constants.NODE_MARGIN.y))
         
     #Ensure this is the active node. If this is not the active texture, bakes will be unpredictable.
     #I *think* if there is no active node, the bake target will be the most recently selected texture.
@@ -183,31 +196,31 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
     just_added = False
 
     #Add bakery principled node or use existing.
-    shader = nodes.get(MB_SHADER_NAME)
+    shader = nodes.get(SHADER_NODE_NAME)
     if shader is None:
-        shader = nodes.new(MB_SHADER_TYPE)
-        shader.name = MB_SHADER_NAME
-        shader.label = MB_SHADER_NAME
+        shader = nodes.new(SHADER_NODE_TYPE)
+        shader.name = SHADER_NODE_NAME
+        shader.label = SHADER_NODE_NAME
         
         just_added = True
         
     #Add bakery output node or use existing.
-    out = nodes.get(MB_OUTPUT_NAME)
+    out = nodes.get(OUTPUT_NODE_NAME)
     if out is None:
-        out = nodes.new(MB_OUTPUT_TYPE) 
-        out.name = MB_OUTPUT_NAME
-        out.label = MB_OUTPUT_NAME
+        out = nodes.new(OUTPUT_NODE_TYPE) 
+        out.name = OUTPUT_NODE_NAME
+        out.label = OUTPUT_NODE_NAME
         
         just_added = True
             
     #Add bakery texture target node or use existing.
-    tex = nodes.get(MB_TEXTURE_TARGET_NAME)
+    tex = nodes.get(IMAGE_TEXTURE_NODE_NAME)
     if tex is None:
-        tex = nodes.new(MB_TEXTURE_TARGET_TYPE)
-        tex.name = MB_TEXTURE_TARGET_NAME
-        tex.label = MB_TEXTURE_TARGET_NAME
+        tex = nodes.new(IMAGE_TEXTURE_NODE_TYPE)
+        tex.name = IMAGE_TEXTURE_NODE_NAME
+        tex.label = IMAGE_TEXTURE_NODE_NAME
         
-        tex.image = get_or_generate_image(MB_DEFAULT_IMAGE.name)
+        tex.image = get_or_generate_image(IMAGE_TEMPLATE.name)
         
         just_added = True
     
@@ -220,10 +233,10 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
     ui_scale = bpy.context.preferences.system.ui_scale
     #Organize nodes
     if active_output is not None:
-        out.location = active_output.location + Vector((0, DIM_PRINCIPLED_DEFAULT.y / ui_scale + NODE_MARGIN.y))
+        out.location = active_output.location + Vector((0, PRINCIPLED_BASE_SIZE.y / ui_scale + NODE_MARGIN.y))
         
-    shader.location = out.location - Vector((DIM_PRINCIPLED_DEFAULT.x / ui_scale + NODE_MARGIN.x, 0))
-    tex.location = shader.location + Vector((0, DIM_IMAGE_TEXTURE_DEFAULT.y / ui_scale + NODE_MARGIN.y))
+    shader.location = out.location - Vector((PRINCIPLED_BASE_SIZE.x / ui_scale + NODE_MARGIN.x, 0))
+    tex.location = shader.location + Vector((0, IMAGE_TEXTURE_BASE_SIZE.y / ui_scale + NODE_MARGIN.y))
     #connect principled and output nodes
     mat.node_tree.links.new(out.inputs[0], shader.outputs[0])
         
@@ -239,16 +252,16 @@ def remove_bakery_nodes(mat, output_node):
     nodes = mat.node_tree.nodes
 
     #Remove principled node
-    shader = nodes.get(MB_SHADER_NAME)
+    shader = nodes.get(SHADER_NODE_NAME)
     if shader is not None:
         nodes.remove(shader)
     #Remove output node
-    out = nodes.get(MB_OUTPUT_NAME)
+    out = nodes.get(OUTPUT_NODE_NAME)
     if out is not None:
         nodes.remove(out)
 
     #Remove texture target node
-    tex = nodes.get(MB_TEXTURE_TARGET_NAME)
+    tex = nodes.get(IMAGE_TEXTURE_NODE_NAME)
     if tex is not None:
         nodes.remove(tex)
             

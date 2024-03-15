@@ -23,79 +23,6 @@ from enum import Enum
 from . import constants
 from . import operators
 from . import functions
-
-class BakeChannel(bpy.types.PropertyGroup):
-    #Name of the channel. Same as the socket name in the Principled BSDF shader, or "Bump" for bumpmaps.
-    channel_name : StringProperty(default="")
-    #Name of texture file associated with this bake channel.
-    #TODO: Replace this with a reference to an active texture object once I've worked out the syntax.
-    texture_target : StringProperty(default="")
-    #True if socket is connected
-    connected : BoolProperty(default=False)
-    #True if this channel should be included in baking.
-    enabled : BoolProperty(default=False)
-    
-class BakeChannelCollection():
-    channels : bpy.props.CollectionProperty(type=BakeChannel)
-
-    def __init__(self):
-        self.add_channel("Base Color")
-        self.add_channel("Subsurface")
-        self.add_channel("Subsurface Radius")
-        self.add_channel("Subsurface Color")
-        self.add_channel("Subsurface IOR")
-        self.add_channel("Subsurface Anisotropy")
-        self.add_channel("Metallic")
-        self.add_channel("Specular")
-        self.add_channel("Specular Tint")
-        self.add_channel("Roughness")
-        self.add_channel("Anisotropic")
-        self.add_channel("Anisotropic Rotation")
-        self.add_channel("Sheen")
-        self.add_channel("Sheen Tint")
-        self.add_channel("Clearcoat")
-        self.add_channel("Clearcoat Roughness")
-        self.add_channel("IOR")
-        self.add_channel("Transmission")
-        self.add_channel("Transmission Roughness")
-        self.add_channel("Emission")
-        self.add_channel("Emission Strength")
-        self.add_channel("Alpha")
-        #Bump can optionally be used instead of normal, if normal socket is connected to a bump node.
-        self.add_channel("Bump")
-        self.add_channel("Normal")
-        self.add_channel("Clearcoat Normal")
-        self.add_channel("Tangent")
-        self.add_channel("Weight")
-
-    def add_channel(self, channel_name, texture_target="", connected=False, enabled=False):
-        #Can I do this?
-        #
-        if self.channels.get(channel_name) is not None:
-            return
-        channel = self.channels.add()
-        #Does this property exist? If it does I don't need channel_name
-        channel.name = channel_name
-        channel.channel_name = channel_name
-        channel.texture_target = texture_target
-        channel.connected = connected
-        channel.enabled = enabled
-
-class BakeryContext():
-    bakes = []
-    texture_targets = []
-    active_object = None
-    active_material = None
-
-class BAKERY_OT_BakeMaterial(bpy.types.Operator):
-    bl_idname = "bakery.bake_material"
-    bl_label = "Bake multiple maps for a given material"
-    
-    def execute(self, context):
-        print("Beginning bake")
-        print("Bake complete")
-        
-        return {'FINISHED'}
     
 class BAKERY_OT_FixedBake(bpy.types.Operator):
     bl_idname = "bakery.bake_fixed"
@@ -104,21 +31,34 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
     channels = functions.principled_base()
     
     def init_fixed_channels(self, context):
+        prefix = context.scene.bake_prefix
         #Base Color
         self.channels["Base Color"].enabled = context.scene.bake_diffuse
-        self.channels["Base Color"].texture = "unified_base_color.png"
-        #Subsurface
-        self.channels["Subsurface"].enabled = context.scene.bake_subsurface
-        self.channels["Subsurface"].texture = "unified_subsurface.png"
-        #Subsurface Color
-        self.channels["Subsurface Color"].enabled = context.scene.bake_subsurface_color
-        self.channels["Subsurface Color"].texture = "unified_subsurface_color.png" 
-        #Specular
-        self.channels["Specular"].enabled = context.scene.bake_specular
-        self.channels["Specular"].texture = "unified_specular.png"
+        self.channels["Base Color"].texture = prefix + "unified_base_color.png"
+        
+        if bpy.app.version < (4, 0, 0):
+            #Subsurface
+            self.channels["Subsurface"].enabled = context.scene.bake_subsurface
+            self.channels["Subsurface"].texture = prefix + "unified_subsurface.png"
+            #Subsurface Color
+            self.channels["Subsurface Color"].enabled = context.scene.bake_subsurface_color
+            self.channels["Subsurface Color"].texture = prefix + "unified_subsurface_color.png" 
+            
+            #Specular
+            self.channels["Specular"].enabled = context.scene.bake_specular
+            self.channels["Specular"].texture = prefix + "unified_specular.png"
+        else:
+            #Subsurface
+            self.channels["Subsurface Scale"].enabled = context.scene.bake_subsurface
+            self.channels["Subsurface Scale"].texture = prefix + "unified_subsurface.png"
+            #Subsurface Color bakes are ignored in 4.0
+            
+            #Specular
+            self.channels["Specular IOR Level"].enabled = context.scene.bake_specular
+            self.channels["Specular IOR Level"].texture = prefix + "unified_specular.png"
         #Bump
         self.channels["Bump"].enabled = context.scene.bake_bump
-        self.channels["Bump"].texture = "unified_bump.png"
+        self.channels["Bump"].texture = prefix + "unified_bump.png"
     
     def execute(self, context):
         self.init_fixed_channels(context)
@@ -165,8 +105,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 #Get a principled shader from the material.
                 #TODO: This will only work if the node has not been renamed.
                 mat_bsdf = nodes.get("Principled BSDF")
-                bake_bsdf = nodes.get(constants.MB_SHADER_NAME)
-                tex_node = nodes.get(constants.MB_TEXTURE_TARGET_NAME)
+                bake_bsdf = nodes.get(constants.SHADER_NODE_NAME)
+                tex_node = nodes.get(constants.IMAGE_TEXTURE_NODE_NAME)
                 
                 tex_node.image = functions.get_or_generate_image(channel.texture)
                 tex_node.image.colorspace_settings.name = channel.color_space
@@ -209,7 +149,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
             #Initiate bake.
             #See documentation for arguments: https://docs.blender.org/api/current/bpy.ops.object.html#bpy.ops.object.bake
             print("Active node: ", nodes.active.name, "; Bake mode: ", channel.blender_bake_type)
-            result = bpy.ops.object.bake(type=channel.blender_bake_type, pass_filter={"COLOR"})
+            result = bpy.ops.object.bake(type=channel.blender_bake_type, pass_filter={"COLOR"}, use_clear=False)
             print("Bake result: ", result)
             
         print("Bake complete. Restoring object configuration...")
@@ -227,6 +167,6 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         return {'FINISHED'}
     
 
-classes = (BakeChannel, BAKERY_OT_FixedBake, BAKERY_OT_BakeMaterial,)
+classes = (BAKERY_OT_FixedBake,)
 
 register, unregister = bpy.utils.register_classes_factory(classes)
