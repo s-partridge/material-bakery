@@ -1,17 +1,4 @@
-# Material Bakery Copyright 2024 Samuel Partridge (samuelpartridge@gmail.com)
-#
-# This program is free software; you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; either version 3 of the License, or
-# (at your option) any later version.
-#
-# This program is distributed in the hope that it will be useful, but
-# WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTIBILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
-# General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with this program. If not, see <http://www.gnu.org/licenses/>.
+# Material Bakery Copyright 2024 Samuel Partridge
 
 import bpy
 import copy
@@ -135,6 +122,43 @@ def duplicate_link_or_value(node_tree, source_socket, target_socket):
         print(e)
         
     return success
+
+def find_first_shader_node(start_node, target_types=["ShaderNodeBsdfPrincipled"]):
+    """
+    Traverse shader network from start_node to find first node of target_types.
+    """
+    if start_node is None:
+        return None
+    
+    # Examine all connected nodes
+    for input_socket in start_node.inputs:
+        for link in input_socket.links:
+            next_node = link.from_node
+            
+            # Check if this next node is what we're looking for
+            if next_node.bl_idname in target_types:
+                return next_node
+            
+            # Handle special cases before deciding whether to recurse
+            elif next_node.bl_idname in ["ShaderNodeMixShader", "ShaderNodeAddShader"]:
+                print(f"Warning: Found {next_node.bl_idname}, traversing first shader input")
+                # Recurse into the first shader input of the mix/add node
+                first_shader_input = next_node.inputs[0]
+                if len(first_shader_input.links) > 0:
+                    result = find_first_shader_node(first_shader_input.links[0].from_node, target_types)
+                    if result is not None:
+                        return result
+            
+            elif next_node.bl_idname == "ShaderNodeGroup":
+                raise NotImplementedError(f"Node groups not yet supported: {next_node.name}")
+            
+            else:
+                # For other node types, recurse normally
+                result = find_first_shader_node(next_node, target_types)
+                if result is not None:
+                    return result
+    
+    return None
 
 def get_active_material_output(mat):
     if mat is None:

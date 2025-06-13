@@ -1,17 +1,4 @@
-# Material Bakery Copyright 2024 Samuel Partridge (samuelpartridge@gmail.com)
-#
-# This program is free software; you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation; either version 3 of the License, or
-# (at your option) any later version.
-#
-# This program is distributed in the hope that it will be useful, but
-# WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTIBILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
-# General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with this program. If not, see <http://www.gnu.org/licenses/>.
+# Material Bakery Copyright 2024 Samuel Partridge
 
 import bpy
 from bpy.props import BoolProperty
@@ -28,6 +15,12 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
     bl_idname = "bakery.bake_fixed"
     bl_label = "Bake several preset maps for only the active material"
     
+    bake_all_materials: BoolProperty(
+        name="Bake All Materials", 
+        description="Include all materials in bake instead of just active", 
+        default=False
+    )
+
     channels = functions.principled_base()
     
     def init_fixed_channels(self, context):
@@ -82,7 +75,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
             outputs.append(functions.get_active_material_output(slot.material))
             functions.add_bakery_nodes(slot.material)
             
-            if slot.material != active_mat:
+            if slot.material != active_mat and not self.bake_all_materials:
                 slot.material = temp_mat
         
         print("Beginning bake...")
@@ -94,7 +87,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
             
             print("Channeling ", channel.name)
             #Prep each material to bake the current channel.
-            for slot in material_slots:
+            for slot_index, slot in enumerate(material_slots):
                 if slot.material == temp_mat:
                     print("Skipping temp.")
                     continue
@@ -102,9 +95,24 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 print("Slotting ", slot.material.name)
 
                 nodes = slot.material.node_tree.nodes
-                #Get a principled shader from the material.
-                #TODO: This will only work if the node has not been renamed.
-                mat_bsdf = nodes.get("Principled BSDF")
+
+                #Fectch the active output node from the material.
+                output_node = outputs[slot_index]
+                if output_node is None:
+                    print(f"No active output found in material {slot.material.name}, skipping...")
+                    continue
+
+                #Traverse backwards from the output node to find the first Principled BSDF shader node.
+                mat_bsdf = functions.find_first_shader_node(output_node)
+                if mat_bsdf is None:
+                    print(f"No Principled BSDF found in material {slot.material.name}, skipping...")
+                    continue
+
+                #Validate that we didn't find our own bakery node
+                if mat_bsdf.name == constants.SHADER_NODE_NAME:
+                    print(f"Found bakery node instead of source shader in material {slot.material.name}, skipping...")
+                    continue
+
                 bake_bsdf = nodes.get(constants.SHADER_NODE_NAME)
                 tex_node = nodes.get(constants.IMAGE_TEXTURE_NODE_NAME)
                 
@@ -157,10 +165,15 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         #Restoring the original state of active.material_slots.
         for mat_pair in zip(material_slots, original_materials, outputs, strict=True):
             print("Restoring: ", mat_pair[0].material.name, ' ', mat_pair[1].name, ' ', mat_pair[2])
-            if mat_pair[0].material in [temp_mat, active_mat]:
+
+            if self.bake_all_materials:
+                #Remove temporary nodes and reset material output
+                functions.remove_bakery_nodes(mat_pair[1], mat_pair[2])
+                print("Removed nodes: ", mat_pair[0].material, ' ', mat_pair[1])
+            elif mat_pair[0].material in [temp_mat, active_mat]:
                 #Reset the material slot
                 mat_pair[0].material = mat_pair[1]
-                #Remove temporary nodes and peset material output
+                #Remove temporary nodes and reset material output
                 functions.remove_bakery_nodes(mat_pair[1], mat_pair[2])
                 print("Removed nodes: ", mat_pair[0].material, ' ', mat_pair[1])
 
