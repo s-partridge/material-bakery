@@ -20,41 +20,9 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         description="Include all materials in bake instead of just active", 
         default=False
     )
-
-    channels = functions.principled_base()
-    
-    def init_fixed_channels(self, context):
-        prefix = context.scene.bake_prefix
-        #Base Color
-        self.channels["Base Color"].enabled = context.scene.bake_diffuse
-        self.channels["Base Color"].texture = prefix + "unified_base_color.png"
-        
-        if bpy.app.version < (4, 0, 0):
-            #Subsurface
-            self.channels["Subsurface"].enabled = context.scene.bake_subsurface
-            self.channels["Subsurface"].texture = prefix + "unified_subsurface.png"
-            #Subsurface Color
-            self.channels["Subsurface Color"].enabled = context.scene.bake_subsurface_color
-            self.channels["Subsurface Color"].texture = prefix + "unified_subsurface_color.png" 
-            
-            #Specular
-            self.channels["Specular"].enabled = context.scene.bake_specular
-            self.channels["Specular"].texture = prefix + "unified_specular.png"
-        else:
-            #Subsurface
-            self.channels["Subsurface Scale"].enabled = context.scene.bake_subsurface
-            self.channels["Subsurface Scale"].texture = prefix + "unified_subsurface.png"
-            #Subsurface Color bakes are ignored in 4.0
-            
-            #Specular
-            self.channels["Specular IOR Level"].enabled = context.scene.bake_specular
-            self.channels["Specular IOR Level"].texture = prefix + "unified_specular.png"
-        #Bump
-        self.channels["Bump"].enabled = context.scene.bake_bump
-        self.channels["Bump"].texture = prefix + "unified_bump.png"
     
     def execute(self, context):
-        self.init_fixed_channels(context)
+        self.channels = functions.get_bake_state(context)
         
         active = bpy.context.active_object
         material_slots = active.material_slots

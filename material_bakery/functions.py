@@ -100,6 +100,45 @@ def get_linked_bump_node(source) -> bpy.types.ShaderNode | None:
         
     return None
 
+def get_bake_state(context):
+    """
+    Read current scene bake settings and return configured channel dict.
+    Channels will have enabled flags and texture names set based on 
+    active UI properties.
+    """
+    channels = principled_base()
+    prefix = context.scene.bake_prefix
+    
+    # Base Color
+    channels["Base Color"].enabled = context.scene.bake_diffuse
+    channels["Base Color"].texture = prefix + "unified_base_color.png"
+    
+    if bpy.app.version < (4, 0, 0):
+        # Subsurface
+        channels["Subsurface"].enabled = context.scene.bake_subsurface
+        channels["Subsurface"].texture = prefix + "unified_subsurface.png"
+        # Subsurface Color
+        channels["Subsurface Color"].enabled = context.scene.bake_subsurface_color
+        channels["Subsurface Color"].texture = prefix + "unified_subsurface_color.png" 
+        # Specular
+        channels["Specular"].enabled = context.scene.bake_specular
+        channels["Specular"].texture = prefix + "unified_specular.png"
+    else:
+        # Subsurface Scale (4.0+)
+        channels["Subsurface Scale"].enabled = context.scene.bake_subsurface
+        channels["Subsurface Scale"].texture = prefix + "unified_subsurface.png"
+        # Specular IOR Level (4.0+)
+        channels["Specular IOR Level"].enabled = context.scene.bake_specular
+        channels["Specular IOR Level"].texture = prefix + "unified_specular.png"
+    
+    # Bump
+    channels["Bump"].enabled = context.scene.bake_bump
+    channels["Bump"].texture = prefix + "unified_bump.png"
+    
+    # TODO: Expand to support all defined channels, not just these few
+    
+    return channels
+
 #Get first link in source_socket, where link.to_socket == source_socket. If found, create a 
 # new link between link.from_socket and target_socket.
 # If no link is found, and the value types are compatible,
