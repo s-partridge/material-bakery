@@ -72,8 +72,10 @@ class BAKERY_PT_BakePanel(Panel):
         node_remover.add_nodes = False
         
         fixed_baker = layout.operator("bakery.bake_fixed", text="Bake Test", icon="TEXTURE")
-        all_baker = layout.operator("bakery.bake_fixed", text="Bake All", icon="TEXTURE")
+        all_baker = layout.operator("bakery.bake_fixed", text="Bake All", icon="MATERIAL")
         all_baker.bake_all_materials = True
+
+        baked_material_generator = layout.operator("bakery.material_from_bake", text="Generate Baked Material", icon="MATERIAL")
         
         #tex = context.texture
         #layout.template_image(tex, "image", tex.image_user)

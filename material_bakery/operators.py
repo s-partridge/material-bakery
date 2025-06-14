@@ -9,6 +9,7 @@ from mathutils import Vector
 
 from pprint import pprint
 from . import constants
+from . import functions
 from .constants import SHADER_NODE_NAME, IMAGE_TEXTURE_NODE_NAME, OUTPUT_NODE_NAME
 from .constants import SHADER_NODE_TYPE, IMAGE_TEXTURE_NODE_TYPE, OUTPUT_NODE_TYPE
 from .constants import IMAGE_TEMPLATE
@@ -145,6 +146,67 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         
         return {'FINISHED'} if success else {'CANCELLED'}
 
+
+class BAKERY_OT_MaterialFromBake(bpy.types.Operator):
+    bl_idname = "bakery.material_from_bake"
+    bl_label = "Generate clean material from baked textures"
+    
+    #material_name: StringProperty(name="material_name", default="New Material")
+    
+    def execute(self, context):
+        # Get the same channel configuration as the last bake
+        channels = functions.get_bake_state(context)
+        enabled_channels = [(name, ch) for name, ch in channels.items() if ch.enabled]
+        
+        # Create material with prefix-based name
+        prefix = context.scene.bake_prefix
+        mat_name = f"{prefix}Baked Material" if prefix else "Baked Material"
+        mat = bpy.data.materials.new(name=mat_name)
+        mat.use_nodes = True
+
+        nodes = mat.node_tree.nodes
+
+        # Get the shader using our new traversal function
+        output_node = functions.get_active_output(mat.node_tree)
+        principled, _ = functions.find_node_in_tree(mat.node_tree, output_node, ["ShaderNodeBsdfPrincipled"])
+
+
+        if principled is None:
+            print("No Principled BSDF found in new material")
+            return {'CANCELLED'}
+
+        # Calculate vertical layout
+        ui_scale = bpy.context.preferences.system.ui_scale
+        texture_height = constants.IMAGE_TEXTURE_BASE_SIZE.y / ui_scale
+        spacing = texture_height + constants.NODE_MARGIN.y
+        
+        # Center the stack vertically next to the Principled BSDF
+        total_height = len(enabled_channels) * spacing - constants.NODE_MARGIN.y
+        start_y = principled.location.y + total_height / 2
+
+        # For each enabled channel, create texture node and connect it
+        for i, (channel_name, channel) in enumerate(enabled_channels):
+            # Create texture node
+            tex_node = nodes.new("ShaderNodeTexImage")
+            tex_node.name = f"Baked {channel_name}"
+            tex_node.label = f"Baked {channel_name}"
+                
+            # Load texture (or create blank if missing)
+            tex_node.image = functions.get_or_generate_image(channel.texture)
+            tex_node.image.colorspace_settings.name = channel.color_space
+            tex_node.interpolation = channel.interpolation
+        
+            # Position node
+            y_position = start_y - (i * spacing)
+            x_offset = constants.IMAGE_TEXTURE_BASE_SIZE.x / ui_scale + constants.NODE_MARGIN.x
+            tex_node.location = Vector((principled.location.x - x_offset, y_position))
+            
+            # Connect to Principled BSDF
+            mat.node_tree.links.new(tex_node.outputs[0], principled.inputs[channel_name])
+        
+        return {'FINISHED'}
+
+
 class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
     bl_idname = "bakery.material_debuggery"
     bl_label = "Print Stuff"
@@ -196,6 +258,10 @@ class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
             
         return {'FINISHED'}
     
-classes = (BAKERY_OT_ToggleBakeryNodes, BAKERY_OT_MaterialDebuggery,)
+classes = (
+    BAKERY_OT_ToggleBakeryNodes,
+    BAKERY_OT_MaterialDebuggery,
+    BAKERY_OT_MaterialFromBake,
+)
 
 register, unregister = bpy.utils.register_classes_factory(classes)

@@ -36,11 +36,16 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         #Except for active_mat, replace all materials on the target object
         #with a temporary material during baking.
         original_materials = []
-        outputs = []
+        original_outputs = []
         for slot in active.material_slots:
             original_materials.append(slot.material)
             
-            outputs.append(functions.get_active_material_output(slot.material))
+            # Get output node from the material, if it exists.
+            if slot.material.use_nodes:
+                output = functions.get_active_output(slot.material.node_tree)
+            else:
+                output = None
+            original_outputs.append(output)
             functions.add_bakery_nodes(slot.material)
             
             if slot.material != active_mat and not self.bake_all_materials:
@@ -65,13 +70,13 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 nodes = slot.material.node_tree.nodes
 
                 #Fectch the active output node from the material.
-                output_node = outputs[slot_index]
+                output_node = original_outputs[slot_index]
                 if output_node is None:
                     print(f"No active output found in material {slot.material.name}, skipping...")
                     continue
 
                 #Traverse backwards from the output node to find the first Principled BSDF shader node.
-                mat_bsdf = functions.find_first_shader_node(output_node)
+                mat_bsdf, _ = functions.find_node_in_tree(slot.material.node_tree, output_node, ["ShaderNodeBsdfPrincipled"])
                 if mat_bsdf is None:
                     print(f"No Principled BSDF found in material {slot.material.name}, skipping...")
                     continue
@@ -98,8 +103,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 
                 source_socket_name = channel.source_socket
                 if channel.name == 'Bump':
-                    source_node = functions.get_linked_bump_node(mat_bsdf.inputs['Normal'])
-                    
+                    source_node, _ = functions.find_node_in_tree(slot.material.node_tree, mat_bsdf, ["ShaderNodeBump"], "Normal")
+
                     #If bump channel is selected but no valid node is connected for it,
                     #Assign a default value for the target channel directly and skip the rest of the loop.
                     if source_node is None:
@@ -131,7 +136,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         print("Bake complete. Restoring object configuration...")
         #Iterate over material slots and the copied material list,
         #Restoring the original state of active.material_slots.
-        for mat_pair in zip(material_slots, original_materials, outputs, strict=True):
+        for mat_pair in zip(material_slots, original_materials, original_outputs, strict=True):
             print("Restoring: ", mat_pair[0].material.name, ' ', mat_pair[1].name, ' ', mat_pair[2])
 
             if self.bake_all_materials:

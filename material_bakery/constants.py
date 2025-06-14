@@ -11,6 +11,7 @@ OUTPUT_NODE_NAME = "Bakery Output"
 SHADER_NODE_TYPE = "ShaderNodeBsdfPrincipled"
 IMAGE_TEXTURE_NODE_TYPE = "ShaderNodeTexImage"
 OUTPUT_NODE_TYPE = "ShaderNodeOutputMaterial"
+GROUP_OUTPUT_NODE_TYPE = "NodeGroupOutput"
 
 TEMP_TEXTURE_NAME = "Discard After Bake"
 

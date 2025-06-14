@@ -8,7 +8,7 @@ from mathutils import Vector
 from . import constants
 from .constants import SHADER_NODE_NAME, IMAGE_TEXTURE_NODE_NAME, OUTPUT_NODE_NAME
 from .constants import SHADER_NODE_TYPE, IMAGE_TEXTURE_NODE_TYPE, OUTPUT_NODE_TYPE
-from .constants import IMAGE_TEMPLATE
+from .constants import GROUP_OUTPUT_NODE_TYPE, IMAGE_TEMPLATE
 
 from .constants import PRINCIPLED_BASE_SIZE, OUTPUT_DEFAULT_SIZE, IMAGE_TEXTURE_BASE_SIZE, NODE_MARGIN
 
@@ -99,6 +99,98 @@ def get_linked_bump_node(source) -> bpy.types.ShaderNode | None:
                 return get_linked_bump_node(next_node)
         
     return None
+
+def find_node_in_tree(tree, start_node, target_types, socket_name=None):
+    """
+    Generic node traversal function.
+    
+    Args:
+        tree: Node tree to search in
+        start_node: Node to start traversal from  
+        target_types: List of bl_idname strings to search for
+        socket_name: Specific input socket name to follow (if None, checks all inputs)
+    
+    Returns: 
+        (target_node, socket_name) if target found
+        (input_node, socket_name) if traversal hits group input  
+        (None, None) if nothing found
+    """
+    # Don't do anything if there is no start node
+    if start_node is None:
+        return None, None
+    
+    # Determine which inputs to check
+    if socket_name is not None:
+        if socket_name not in start_node.inputs:
+            print("Found no input socket with name: " + socket_name)
+            return None, None
+        inputs_to_check = [(socket_name, start_node.inputs[socket_name])]
+    else:
+        inputs_to_check = [(input_socket.name, input_socket) for input_socket in start_node.inputs]
+    
+    # Check each input socket
+    for current_socket_name, input_socket in inputs_to_check:
+        for link in input_socket.links:
+            next_node = link.from_node
+            
+            # Check if this is what we're looking for
+            if next_node.bl_idname in target_types:
+                print(f"Found target node {next_node.bl_idname}")
+                return next_node, current_socket_name
+            
+            # Check if we hit a group input boundary
+            if next_node.bl_idname == "NodeGroupInput":
+                return next_node, current_socket_name
+            
+            # Handle Mix/Add shaders
+            if next_node.bl_idname in ["ShaderNodeMixShader", "ShaderNodeAddShader"]:
+                print(f"Warning: Found {next_node.bl_idname}, traversing first shader input")
+                first_shader_input = next_node.inputs[0]
+                if len(first_shader_input.links) == 0:
+                    continue
+                    
+                result_node, result_socket = find_node_in_tree(tree, first_shader_input.links[0].from_node, target_types)
+                if result_node is not None:
+                    print(f"Found target node {result_node.bl_idname}")  
+                    return result_node, result_socket
+                continue
+            
+            # Handle node groups
+            if next_node.bl_idname == "ShaderNodeGroup":
+                group_tree = next_node.node_tree
+                if group_tree is None:
+                    continue
+                    
+                # Find the group output node and traverse from there
+                group_output = get_active_output(group_tree)
+                if group_output is None:
+                    continue
+                    
+                # Follow the specific socket path we came in through
+                result_node, result_socket = find_node_in_tree(group_tree, group_output, target_types, current_socket_name)
+                if result_node is None:
+                    continue
+                
+                # If we found the target inside the group, return it
+                if result_node.bl_idname in target_types:
+                    print(f"Found target node {result_node.bl_idname}")  
+                    return result_node, result_socket
+                
+                # If we hit a group input, continue searching externally from this group node
+                if result_node.bl_idname == "NodeGroupInput":
+                    continued_node, continued_socket = find_node_in_tree(tree, next_node, target_types, result_socket)
+                    if continued_node is not None:
+                        print(f"Found target node {continued_node.bl_idname}")  
+                        return continued_node, continued_socket
+                continue
+            
+            # Regular node, recurse normally
+            result_node, result_socket = find_node_in_tree(tree, next_node, target_types)
+            if result_node is not None:
+                return result_node, result_socket
+    
+    return None, None
+
 
 def get_bake_state(context):
     """
@@ -214,6 +306,26 @@ def get_active_material_output(mat):
         if node.bl_idname == OUTPUT_NODE_TYPE:
             return node
 
+
+def get_active_output(node_tree):
+    if node_tree is None:
+        return None
+    
+    nodes = node_tree.nodes
+    
+    # Look for active outputs (material or group)
+    for node in nodes:
+        if node.bl_idname in [OUTPUT_NODE_TYPE, GROUP_OUTPUT_NODE_TYPE] and node.is_active_output:
+            return node
+    
+    # If no active output, get any output
+    for node in nodes:
+        if node.bl_idname in [OUTPUT_NODE_TYPE, GROUP_OUTPUT_NODE_TYPE]:
+            return node
+    
+    return None
+
+
 def get_temp_material():
     #Get the material if it exists.
     mat = bpy.data.materials.get("Bakery.Temp")
@@ -253,8 +365,8 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         return None
     
     nodes = mat.node_tree.nodes
-        
-    active_output = get_active_material_output(mat)
+    
+    active_output = get_active_output(mat.node_tree)
             
     just_added = False
 
