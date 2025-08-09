@@ -33,6 +33,10 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         return img
 
     def get_active_output(self, nodes):
+        """
+        DEPRECATED: Use functions.get_active_output() instead.
+        This method is kept for backward compatibility.
+        """
         for node in nodes:
             if node.bl_idname == OUTPUT_NODE_TYPE and node.is_active_output:
                 return node
@@ -53,7 +57,7 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         
         #Set original output name
         if self.output_node_name == "":
-            active_output = self.get_active_output(nodes)
+            active_output = functions.get_active_output(mat.node_tree)
         else:
             active_output = nodes.get(self.output_node_name)    
 

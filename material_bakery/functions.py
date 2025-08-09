@@ -21,7 +21,10 @@ def get_channels_for_principled(node):
         
         for input_socket in node.inputs:
             if len(input_socket.links) > 0:
-                channels[input_socket.name].connected = True    
+                channels[input_socket.name].connected = True
+        return channels
+
+    return None
 
 #Return an image texture intended to hold useless bake data.
 def get_throwaway_image(self, name=constants.TEMP_TEXTURE_NAME):
@@ -63,7 +66,7 @@ def unlink_node_outputs(node_tree, node):
             to_remove.append(link)
 
     for link in to_remove:            
-        node.tree.remove(link)
+        node_tree.links.remove(link)
         
     return len(to_remove)
 
@@ -337,7 +340,8 @@ def get_temp_material():
     
     #Generate and arrange nodes.
     nodes = mat.node_tree.nodes
-    shader = nodes['Principled BSDF']
+    output_node = get_active_output(mat.node_tree)
+    shader, _ = find_node_in_tree(mat.node_tree, output_node, ["ShaderNodeBsdfPrincipled"])
     
     #Ensure the material has a texture node, and that it is set correctly.
     tex_node = nodes.get(constants.TEMP_TEXTURE_NAME)
