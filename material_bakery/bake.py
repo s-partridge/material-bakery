@@ -115,7 +115,6 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 else:
                     source_node = mat_bsdf
                     
-                source_socket_name
                 source_socket = source_node.inputs[source_socket_name]
                 
                 #If the source socket is connected, make a copy of its link that points to the target socket.
