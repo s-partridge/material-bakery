@@ -1,10 +1,9 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
+# TODO: Add module docstring describing purpose, key components, and entry points
+
 import bpy
-from bpy.props import BoolProperty
-from bpy.props import StringProperty
-from bpy.props import PointerProperty
-from bpy.props import CollectionProperty
+from bpy.props import BoolProperty, StringProperty, PointerProperty, CollectionProperty
 from enum import Enum
 
 from . import constants
@@ -12,6 +11,7 @@ from . import operators
 from . import functions
     
 class BAKERY_OT_FixedBake(bpy.types.Operator):
+    # TODO: Add class docstring describing purpose and functionality
     bl_idname = "bakery.bake_fixed"
     bl_label = "Bake several preset maps for only the active material"
     
@@ -22,6 +22,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
     )
     
     def execute(self, context):
+        # TODO: Add function docstring describing what this function does
+        # TODO: Add type hints for parameters and return value
         self.channels = functions.get_bake_state(context)
         
         active = bpy.context.active_object
@@ -33,8 +35,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         print("Configuring object for bake...")
         print("Active material: ", active_mat.name, "; Temp material: ", temp_mat.name)
         
-        #Except for active_mat, replace all materials on the target object
-        #with a temporary material during baking.
+        # Except for active_mat, replace all materials on the target object
+        # with a temporary material during baking.
         original_materials = []
         original_outputs = []
         for slot in active.material_slots:
@@ -59,7 +61,7 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 continue
             
             print("Channeling ", channel.name)
-            #Prep each material to bake the current channel.
+            # Prep each material to bake the current channel.
             for slot_index, slot in enumerate(material_slots):
                 if slot.material == temp_mat:
                     print("Skipping temp.")
@@ -69,19 +71,19 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
 
                 nodes = slot.material.node_tree.nodes
 
-                #Fectch the active output node from the material.
+                # Fectch the active output node from the material.
                 output_node = original_outputs[slot_index]
                 if output_node is None:
                     print(f"No active output found in material {slot.material.name}, skipping...")
                     continue
 
-                #Traverse backwards from the output node to find the first Principled BSDF shader node.
+                # Traverse backwards from the output node to find the first Principled BSDF shader node.
                 mat_bsdf, _ = functions.find_node_in_tree(slot.material.node_tree, output_node, ["ShaderNodeBsdfPrincipled"])
                 if mat_bsdf is None:
                     print(f"No Principled BSDF found in material {slot.material.name}, skipping...")
                     continue
 
-                #Validate that we didn't find our own bakery node
+                # Validate that we didn't find our own bakery node
                 if mat_bsdf.name == constants.SHADER_NODE_NAME:
                     print(f"Found bakery node instead of source shader in material {slot.material.name}, skipping...")
                     continue
@@ -92,12 +94,12 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 tex_node.image = functions.get_or_generate_image(channel.texture)
                 tex_node.image.colorspace_settings.name = channel.color_space
 
-                #Remove any existing links from bakery shader.
+                # Remove any existing links from bakery shader.
                 functions.unlink_node_inputs(slot.material.node_tree, bake_bsdf)
 
-                #Trace the inputs from the shader, if any exist.
-                #If they do, create a link between the from_socket
-                #and the correct input socket on bake_bsdf
+                # Trace the inputs from the shader, if any exist.
+                # If they do, create a link between the from_socket
+                # and the correct input socket on bake_bsdf
                 
                 nodes.active = tex_node
                 
@@ -105,8 +107,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 if channel.name == 'Bump':
                     source_node, _ = functions.find_node_in_tree(slot.material.node_tree, mat_bsdf, ["ShaderNodeBump"], "Normal")
 
-                    #If bump channel is selected but no valid node is connected for it,
-                    #Assign a default value for the target channel directly and skip the rest of the loop.
+                    # If bump channel is selected but no valid node is connected for it,
+                    # Assign a default value for the target channel directly and skip the rest of the loop.
                     if source_node is None:
                         print("Bump bake specified, but no bump node was connected to normal! Creating flat bumpmap.")
                         bake_bsdf.inputs[channel.target_socket].default_value = 0.5
@@ -117,8 +119,8 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                     
                 source_socket = source_node.inputs[source_socket_name]
                 
-                #If the source socket is connected, make a copy of its link that points to the target socket.
-                #If the source socket is not connected, copy its default value instead.
+                # If the source socket is connected, make a copy of its link that points to the target socket.
+                # If the source socket is not connected, copy its default value instead.
                 success = functions.duplicate_link_or_value(slot.material.node_tree,
                                                             source_socket,
                                                             bake_bsdf.inputs[channel.target_socket])
@@ -126,26 +128,26 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
                 print(source_node.inputs[channel.source_socket].default_value)
                 print(mat_bsdf.inputs[channel.target_socket].default_value)
     
-            #Initiate bake.
-            #See documentation for arguments: https://docs.blender.org/api/current/bpy.ops.object.html#bpy.ops.object.bake
+            # Initiate bake.
+            # See documentation for arguments: https://docs.blender.org/api/current/bpy.ops.object.html#bpy.ops.object.bake
             print("Active node: ", nodes.active.name, "; Bake mode: ", channel.blender_bake_type)
             result = bpy.ops.object.bake(type=channel.blender_bake_type, pass_filter={"COLOR"}, use_clear=False)
             print("Bake result: ", result)
             
         print("Bake complete. Restoring object configuration...")
-        #Iterate over material slots and the copied material list,
-        #Restoring the original state of active.material_slots.
+        # Iterate over material slots and the copied material list,
+        # Restoring the original state of active.material_slots.
         for mat_pair in zip(material_slots, original_materials, original_outputs, strict=True):
             print("Restoring: ", mat_pair[0].material.name, ' ', mat_pair[1].name, ' ', mat_pair[2])
 
             if self.bake_all_materials:
-                #Remove temporary nodes and reset material output
+                # Remove temporary nodes and reset material output
                 functions.remove_bakery_nodes(mat_pair[1], mat_pair[2])
                 print("Removed nodes: ", mat_pair[0].material, ' ', mat_pair[1])
             elif mat_pair[0].material in [temp_mat, active_mat]:
-                #Reset the material slot
+                # Reset the material slot
                 mat_pair[0].material = mat_pair[1]
-                #Remove temporary nodes and reset material output
+                # Remove temporary nodes and reset material output
                 functions.remove_bakery_nodes(mat_pair[1], mat_pair[2])
                 print("Removed nodes: ", mat_pair[0].material, ' ', mat_pair[1])
 
