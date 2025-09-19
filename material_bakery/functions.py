@@ -492,9 +492,17 @@ def get_active_output(node_tree: bpy.types.NodeTree) -> bpy.types.ShaderNode | N
     return None
 
 
-def get_temp_material():
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for return value
+def get_temp_material() -> bpy.types.Material:
+    """
+    Create or retrieve the temporary baking material with proper node setup.
+    
+    Gets or creates the "Bakery.Temp" material and ensures it has the proper
+    node tree configuration. Sets up a principled shader, texture node, and
+    ensures the texture node is active for baking operations.
+    
+    :returns: Configured temporary material
+    :rtype: bpy.types.Material
+    """
     # Get the material if it exists.
     mat = bpy.data.materials.get("Bakery.Temp")
     
@@ -529,9 +537,26 @@ def get_temp_material():
     
     return mat
 
-def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for parameters
+def add_bakery_nodes(mat: bpy.types.Material) -> bpy.types.ShaderNode:
+    """
+    Set up the bakery node network in a material.
+    
+    Creates or retrieves bakery-specific nodes (shader, output, texture) and
+    arranges them in a proper spatial layout. Only rearranges nodes if new
+    ones were added. Always sets the bakery output as active.
+    
+    Node Creation Process:
+    1. Creates "Bakery Principled" BSDF shader
+    2. Creates "Bakery Output" material output  
+    3. Creates "Bakery Image Texture" with default image
+    4. Positions nodes using UI scale considerations
+    5. Connects shader to output automatically
+    
+    :param mat: Material to add bakery nodes to
+    :type mat: bpy.types.Material
+    :returns: The bakery principled shader node
+    :rtype: bpy.types.ShaderNode
+    """
     if mat is None:
         return None
     
@@ -590,9 +615,20 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
     return shader
 
 
-def remove_bakery_nodes(mat, output_node):
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for parameters and return value
+def remove_bakery_nodes(mat: bpy.types.Material, output_node: bpy.types.ShaderNode) -> bool:
+    """
+    Clean up bakery-specific nodes from a material.
+    
+    Removes all bakery nodes (shader, output, texture) by name and restores
+    the original output node as active. Handles None material gracefully.
+    
+    :param mat: Material to remove bakery nodes from
+    :type mat: bpy.types.Material
+    :param output_node: Original output node to restore as active
+    :type output_node: bpy.types.ShaderNode
+    :returns: True if cleanup succeeded, False if material was None
+    :rtype: bool
+    """
     if mat is None:
         return False
         
