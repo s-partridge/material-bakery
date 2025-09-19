@@ -1,6 +1,20 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+Entry point and module coordinator for the Material Bakery Blender add-on.
+
+This module serves as the central orchestrator for all Material Bakery components,
+providing the required bl_info metadata and coordinating the registration and
+deregistration of all add-on modules. The add-on enables automated baking of
+multiple material maps on objects through specialized node management.
+
+Classes:
+- None (module provides functions only)
+
+Entry Point:
+- register(): Initialize and register all add-on components
+- unregister(): Clean up and deregister all add-on components
+"""
 
 bl_info = {
         "name": "Material Bakery",
@@ -36,7 +50,13 @@ if _needs_reload:
 
 
 def register() -> None:
-    # TODO: Add function docstring describing what this function does
+    """
+    Register all Material Bakery add-on components with Blender.
+    
+    Initializes and registers all add-on modules in the proper dependency order:
+    ui, bake, operators, and properties. This function is called automatically
+    when the add-on is enabled in Blender's preferences.
+    """
     ui.register()
     bake.register()
     operators.register()
@@ -44,7 +64,13 @@ def register() -> None:
 
 
 def unregister() -> None:
-    # TODO: Add function docstring describing what this function does
+    """
+    Unregister all Material Bakery add-on components from Blender.
+    
+    Cleans up and deregisters all add-on modules to ensure proper cleanup
+    when the add-on is disabled. This function is called automatically when
+    the add-on is disabled in Blender's preferences.
+    """
     ui.unregister()
     bake.unregister()
     operators.unregister()
