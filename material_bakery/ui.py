@@ -15,20 +15,56 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+User interface panel for the Material Bakery addon.
+
+This module defines the primary UI panel that provides access to baking controls and 
+debug utilities within Blender's Node Editor workspace. The interface exposes 
+baking options for different material channels and provides operators for node 
+management and material analysis.
+
+Classes:
+- BAKERY_PT_BakePanel: Main UI panel in Node Editor providing baking controls
+"""
 
 import bpy
 from bpy.types import Panel
 
 class BAKERY_PT_BakePanel(Panel):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Main UI panel for Material Bakery baking controls and debugging utilities.
+    
+    Provides a comprehensive interface for configuring baking options, managing 
+    bakery nodes, and accessing debug information. The panel appears in the 
+    Node Editor's UI region under the "Advanced Bake" category.
+    
+    Panel Configuration:
+    
+    :ivar bl_label: Display name for the panel
+    :vartype bl_label: str
+    :ivar bl_space_type: Blender space where panel appears (NODE_EDITOR)
+    :vartype bl_space_type: str
+    :ivar bl_region_type: UI region for panel placement (UI)
+    :vartype bl_region_type: str
+    :ivar bl_category: Tab category in the sidebar (Advanced Bake)
+    :vartype bl_category: str
+    """
     bl_label = 'Advanced Bake'
     bl_space_type = 'NODE_EDITOR'
     bl_region_type = 'UI'
     bl_category = 'Advanced Bake'
 
     def draw(self, context) -> None:
-        # TODO: Add function docstring describing what this function does
+        """
+        Construct the panel layout with baking controls and operator buttons.
+        
+        Creates a property split layout containing checkboxes for baking options,
+        a text input for file naming, and various operator buttons organized into
+        functional groups for debugging, node management, and baking operations.
+        
+        :param context: Blender context providing access to scene and object data
+        :type context: bpy.types.Context
+        """
         layout = self.layout
         
         layout.use_property_split = True
