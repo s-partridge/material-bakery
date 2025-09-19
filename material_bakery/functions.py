@@ -1,5 +1,7 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
+# TODO: Add module docstring describing purpose, key components, and entry points
+
 import bpy
 import copy
 
@@ -9,13 +11,16 @@ from . import constants
 from .constants import SHADER_NODE_NAME, IMAGE_TEXTURE_NODE_NAME, OUTPUT_NODE_NAME
 from .constants import SHADER_NODE_TYPE, IMAGE_TEXTURE_NODE_TYPE, OUTPUT_NODE_TYPE
 from .constants import GROUP_OUTPUT_NODE_TYPE, IMAGE_TEMPLATE
-
 from .constants import PRINCIPLED_BASE_SIZE, OUTPUT_DEFAULT_SIZE, IMAGE_TEXTURE_BASE_SIZE, NODE_MARGIN
 
 def principled_base() -> dict:
+    # TODO: Add function docstring describing what this function does
     return copy.deepcopy(constants.principled_channels)
 
+
 def get_channels_for_principled(node):
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for parameters and return value
     if node is not None and node.bl_idname == 'ShaderNodeBsdfPrincipled':
         channels = principled_base()
         
@@ -26,17 +31,20 @@ def get_channels_for_principled(node):
 
     return None
 
-#Return an image texture intended to hold useless bake data.
-def get_throwaway_image(self, name=constants.TEMP_TEXTURE_NAME):
-        img = bpy.data.images.get(name)
+# TODO: Add function docstring describing what this function does
+def get_throwaway_image(self, name: str = constants.TEMP_TEXTURE_NAME):
+    # TODO: Add type hints for return value
+    img = bpy.data.images.get(name)
+    
+    if img is None:
+        img = bpy.data.images.new(name, 16, 16)
         
-        if img is None:
-            img = bpy.data.images.new(name, 16, 16)
-            
-        return img
+    return img
 
-#If no image exists with the given name, create one.
-def get_or_generate_image(name):
+
+# TODO: Add function docstring describing what this function does  
+def get_or_generate_image(name: str):
+    # TODO: Add type hints for return value
     img = bpy.data.images.get(name)
         
     if img is None:
@@ -44,9 +52,9 @@ def get_or_generate_image(name):
 
     return img
 
-#Remove all input links from a node.
-#Return the number of links removed.
-def unlink_node_inputs(node_tree, node):
+# TODO: Add function docstring describing what this function does
+def unlink_node_inputs(node_tree, node) -> int:
+    # TODO: Add type hints for parameters
     to_remove = []
     for link in node_tree.links:
         if link.to_node == node:
@@ -57,9 +65,10 @@ def unlink_node_inputs(node_tree, node):
         
     return len(to_remove)
 
-#Remove all output links from a node.
-#Return the number of links removed.
-def unlink_node_outputs(node_tree, node):
+
+# TODO: Add function docstring describing what this function does
+def unlink_node_outputs(node_tree, node) -> int:
+    # TODO: Add type hints for parameters
     to_remove = []
     for link in node_tree.links:
         if link.from_node == node:
@@ -70,9 +79,9 @@ def unlink_node_outputs(node_tree, node):
         
     return len(to_remove)
 
-#Given a node socket, return the first node connected to it,
-#Or None, if no link exists.
+# TODO: Add function docstring describing what this function does
 def get_node_from_input(socket) -> bpy.types.ShaderNode | None:
+    # TODO: Add type hints for parameters
     links = socket.links
         
     if len(links) > 0:
@@ -80,9 +89,10 @@ def get_node_from_input(socket) -> bpy.types.ShaderNode | None:
     
     return None
 
-#Given a node or node socket, find a bump node connected to one of its inputs,
-#Or None, if no bump node is found.
+
+# TODO: Add function docstring describing what this function does
 def get_linked_bump_node(source) -> bpy.types.ShaderNode | None:
+    # TODO: Add type hints for parameters
     if hasattr(source, "inputs"):
         inputs = source.inputs
     elif hasattr(source, "links"):
@@ -234,11 +244,9 @@ def get_bake_state(context):
     
     return channels
 
-#Get first link in source_socket, where link.to_socket == source_socket. If found, create a 
-# new link between link.from_socket and target_socket.
-# If no link is found, and the value types are compatible,
-# copy the default value from source_socket to target_socket.
 def duplicate_link_or_value(node_tree, source_socket, target_socket):
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for parameters and return value
     links = source_socket.links
     
     if len(links) > 0:
@@ -295,6 +303,8 @@ def find_first_shader_node(start_node, target_types=["ShaderNodeBsdfPrincipled"]
     return None
 
 def get_active_material_output(mat):
+    # TODO: Add function docstring describing what this function does  
+    # TODO: Add type hints for parameters and return value
     if mat is None:
         return None
     
@@ -311,6 +321,8 @@ def get_active_material_output(mat):
 
 
 def get_active_output(node_tree):
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for parameters and return value  
     if node_tree is None:
         return None
     
@@ -330,20 +342,22 @@ def get_active_output(node_tree):
 
 
 def get_temp_material():
-    #Get the material if it exists.
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for return value
+    # Get the material if it exists.
     mat = bpy.data.materials.get("Bakery.Temp")
     
-    #otherwise, generate it.
+    # otherwise, generate it.
     if mat is None:    
         mat = bpy.data.materials.new(name="Bakery.Temp")
         mat.use_nodes = True
     
-    #Generate and arrange nodes.
+    # Generate and arrange nodes.
     nodes = mat.node_tree.nodes
     output_node = get_active_output(mat.node_tree)
     shader, _ = find_node_in_tree(mat.node_tree, output_node, ["ShaderNodeBsdfPrincipled"])
     
-    #Ensure the material has a texture node, and that it is set correctly.
+    # Ensure the material has a texture node, and that it is set correctly.
     tex_node = nodes.get(constants.TEMP_TEXTURE_NAME)
     if tex_node is None:
         tex_node = nodes.new(constants.IMAGE_TEXTURE_NODE_TYPE)
@@ -356,15 +370,17 @@ def get_temp_material():
         ui_scale = bpy.context.preferences.system.ui_scale
         tex_node.location = shader.location + Vector((0, constants.IMAGE_TEXTURE_BASE_SIZE.y / ui_scale + constants.NODE_MARGIN.y))
         
-    #Ensure this is the active node. If this is not the active texture, bakes will be unpredictable.
-    #I *think* if there is no active node, the bake target will be the most recently selected texture.
-    #But I'm not sure this is correct; I don't think that's possible, for example, if a file was just opened.
+    # Ensure this is the active node. If this is not the active texture, bakes will be unpredictable.
+    # I *think* if there is no active node, the bake target will be the most recently selected texture.
+    # But I'm not sure this is correct; I don't think that's possible, for example, if a file was just opened.
     tex_node.select = True
     nodes.active = tex_node
     
     return mat
 
 def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for parameters
     if mat is None:
         return None
     
@@ -374,7 +390,7 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
             
     just_added = False
 
-    #Add bakery principled node or use existing.
+    # Add bakery principled node or use existing.
     shader = nodes.get(SHADER_NODE_NAME)
     if shader is None:
         shader = nodes.new(SHADER_NODE_TYPE)
@@ -383,7 +399,7 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         
         just_added = True
         
-    #Add bakery output node or use existing.
+    # Add bakery output node or use existing.
     out = nodes.get(OUTPUT_NODE_NAME)
     if out is None:
         out = nodes.new(OUTPUT_NODE_TYPE) 
@@ -392,7 +408,7 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
         
         just_added = True
             
-    #Add bakery texture target node or use existing.
+    # Add bakery texture target node or use existing.
     tex = nodes.get(IMAGE_TEXTURE_NODE_NAME)
     if tex is None:
         tex = nodes.new(IMAGE_TEXTURE_NODE_TYPE)
@@ -405,46 +421,47 @@ def add_bakery_nodes(mat) -> bpy.types.ShaderNode:
     
     out.is_active_output = True
             
-    #Return without rearranging nodes if they already existed in this shader.
+    # Return without rearranging nodes if they already existed in this shader.
     if just_added != True:
         return shader
 
     ui_scale = bpy.context.preferences.system.ui_scale
-    #Organize nodes
+    # Organize nodes
     if active_output is not None:
         out.location = active_output.location + Vector((0, PRINCIPLED_BASE_SIZE.y / ui_scale + NODE_MARGIN.y))
         
     shader.location = out.location - Vector((PRINCIPLED_BASE_SIZE.x / ui_scale + NODE_MARGIN.x, 0))
     tex.location = shader.location + Vector((0, IMAGE_TEXTURE_BASE_SIZE.y / ui_scale + NODE_MARGIN.y))
-    #connect principled and output nodes
+    # connect principled and output nodes
     mat.node_tree.links.new(out.inputs[0], shader.outputs[0])
         
-    #Set output as active
+    # Set output as active
     return shader
-    
-#Remove bakery nodes from mat.
-#Set output_node as active output, if it is 
+
+
 def remove_bakery_nodes(mat, output_node):
+    # TODO: Add function docstring describing what this function does
+    # TODO: Add type hints for parameters and return value
     if mat is None:
         return False
         
     nodes = mat.node_tree.nodes
 
-    #Remove principled node
+    # Remove principled node
     shader = nodes.get(SHADER_NODE_NAME)
     if shader is not None:
         nodes.remove(shader)
-    #Remove output node
+    # Remove output node
     out = nodes.get(OUTPUT_NODE_NAME)
     if out is not None:
         nodes.remove(out)
 
-    #Remove texture target node
+    # Remove texture target node
     tex = nodes.get(IMAGE_TEXTURE_NODE_NAME)
     if tex is not None:
         nodes.remove(tex)
             
-    #Mark as active
+    # Mark as active
     if output_node is not None and output_node.name in nodes:
         output_node.is_active_output = True
 
