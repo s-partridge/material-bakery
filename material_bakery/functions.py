@@ -127,9 +127,20 @@ def get_or_generate_image(name: str) -> bpy.types.Image:
 
     return img
 
-# TODO: Add function docstring describing what this function does
-def unlink_node_inputs(node_tree, node) -> int:
-    # TODO: Add type hints for parameters
+def unlink_node_inputs(node_tree: bpy.types.NodeTree, node: bpy.types.ShaderNode) -> int:
+    """
+    Remove all incoming links to a specified node.
+    
+    Collects all links targeting the node and removes them from the node tree.
+    Useful for clearing a node's inputs before setting up new connections.
+    
+    :param node_tree: Node tree containing the links
+    :type node_tree: bpy.types.NodeTree
+    :param node: Target node whose inputs should be unlinked
+    :type node: bpy.types.ShaderNode
+    :returns: Number of links removed
+    :rtype: int
+    """
     to_remove = []
     for link in node_tree.links:
         if link.to_node == node:
@@ -141,9 +152,20 @@ def unlink_node_inputs(node_tree, node) -> int:
     return len(to_remove)
 
 
-# TODO: Add function docstring describing what this function does
-def unlink_node_outputs(node_tree, node) -> int:
-    # TODO: Add type hints for parameters
+def unlink_node_outputs(node_tree: bpy.types.NodeTree, node: bpy.types.ShaderNode) -> int:
+    """
+    Remove all outgoing links from a specified node.
+    
+    Collects all links originating from the node and removes them from the node tree.
+    Useful for disconnecting a node before removal or reconfiguration.
+    
+    :param node_tree: Node tree containing the links
+    :type node_tree: bpy.types.NodeTree
+    :param node: Source node whose outputs should be unlinked
+    :type node: bpy.types.ShaderNode
+    :returns: Number of links removed
+    :rtype: int
+    """
     to_remove = []
     for link in node_tree.links:
         if link.from_node == node:
@@ -319,9 +341,23 @@ def get_bake_state(context):
     
     return channels
 
-def duplicate_link_or_value(node_tree, source_socket, target_socket):
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for parameters and return value
+def duplicate_link_or_value(node_tree: bpy.types.NodeTree, source_socket: bpy.types.NodeSocket, target_socket: bpy.types.NodeSocket) -> bool:
+    """
+    Copy either a link connection or default value from source to target socket.
+    
+    If the source socket has active links, creates a new link from the same source
+    to the target socket. If no links exist, copies the default value instead.
+    Handles type incompatibility gracefully with error messages.
+    
+    :param node_tree: Node tree to create new links in
+    :type node_tree: bpy.types.NodeTree
+    :param source_socket: Socket to copy from
+    :type source_socket: bpy.types.NodeSocket
+    :param target_socket: Socket to copy to
+    :type target_socket: bpy.types.NodeSocket
+    :returns: True if operation succeeded, False if type mismatch occurred
+    :rtype: bool
+    """
     links = source_socket.links
     
     if len(links) > 0:
