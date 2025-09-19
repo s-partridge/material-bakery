@@ -1,5 +1,7 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
+# TODO: Add module docstring describing purpose, key components, and entry points
+
 bl_info = {
         "name": "Material Bakery",
         "description": "Automated baking of multiple maps on an object",
@@ -14,6 +16,7 @@ bl_info = {
 _needs_reload = "ui" in locals()
 
 import bpy
+
 from . import ui
 from . import bake
 from . import constants
@@ -31,17 +34,17 @@ if _needs_reload:
     importlib.reload(operators)
     importlib.reload(properties)
 
-#
-# Add additional functions here
-#
 
-def register():
+def register() -> None:
+    # TODO: Add function docstring describing what this function does
     ui.register()
     bake.register()
     operators.register()
     properties.register()
 
-def unregister():
+
+def unregister() -> None:
+    # TODO: Add function docstring describing what this function does
     ui.unregister()
     bake.unregister()
     operators.unregister()
