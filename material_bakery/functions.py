@@ -176,9 +176,18 @@ def unlink_node_outputs(node_tree: bpy.types.NodeTree, node: bpy.types.ShaderNod
         
     return len(to_remove)
 
-# TODO: Add function docstring describing what this function does
-def get_node_from_input(socket) -> bpy.types.ShaderNode | None:
-    # TODO: Add type hints for parameters
+def get_node_from_input(socket: bpy.types.NodeSocket) -> bpy.types.ShaderNode | None:
+    """
+    Get the node connected to an input socket.
+    
+    Simple utility function that returns the source node of the first link
+    connected to the specified input socket.
+    
+    :param socket: Input socket to check for connections
+    :type socket: bpy.types.NodeSocket
+    :returns: Connected source node, or None if no connections
+    :rtype: bpy.types.ShaderNode | None
+    """
     links = socket.links
         
     if len(links) > 0:
@@ -187,9 +196,20 @@ def get_node_from_input(socket) -> bpy.types.ShaderNode | None:
     return None
 
 
-# TODO: Add function docstring describing what this function does
-def get_linked_bump_node(source) -> bpy.types.ShaderNode | None:
-    # TODO: Add type hints for parameters
+def get_linked_bump_node(source: bpy.types.ShaderNode | bpy.types.NodeSocket) -> bpy.types.ShaderNode | None:
+    """
+    Recursively search for bump nodes in the material network.
+    
+    Accepts either a ShaderNode or NodeSocket as input and traverses input
+    connections looking for bump nodes. Supports recursive traversal through
+    connected nodes to find bump nodes deeper in the network.
+    
+    :param source: Starting node or socket for traversal
+    :type source: bpy.types.ShaderNode | bpy.types.NodeSocket
+    :returns: First bump node found, or None if none found
+    :rtype: bpy.types.ShaderNode | None
+    :raises TypeError: If source is neither ShaderNode nor NodeSocket
+    """
     if hasattr(source, "inputs"):
         inputs = source.inputs
     elif hasattr(source, "links"):
@@ -413,9 +433,19 @@ def find_first_shader_node(start_node, target_types=["ShaderNodeBsdfPrincipled"]
     
     return None
 
-def get_active_material_output(mat):
-    # TODO: Add function docstring describing what this function does  
-    # TODO: Add type hints for parameters and return value
+def get_active_material_output(mat: bpy.types.Material) -> bpy.types.ShaderNode | None:
+    """
+    Find the active material output node for a material.
+    
+    First tries to find an active output node, then falls back to any material
+    output node if none are marked as active. Returns None if no output nodes
+    are found in the material.
+    
+    :param mat: Material to search for output nodes
+    :type mat: bpy.types.Material
+    :returns: Active or first available material output node
+    :rtype: bpy.types.ShaderNode | None
+    """
     if mat is None:
         return None
     
@@ -431,9 +461,19 @@ def get_active_material_output(mat):
             return node
 
 
-def get_active_output(node_tree):
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for parameters and return value  
+def get_active_output(node_tree: bpy.types.NodeTree) -> bpy.types.ShaderNode | None:
+    """
+    Find the active output node in any node tree (material or group).
+    
+    Looks for both material output and group output nodes, prioritizing
+    active outputs over inactive ones. Falls back to any output node if
+    no active outputs are found.
+    
+    :param node_tree: Node tree to search for output nodes
+    :type node_tree: bpy.types.NodeTree
+    :returns: Active or first available output node
+    :rtype: bpy.types.ShaderNode | None
+    """  
     if node_tree is None:
         return None
     
