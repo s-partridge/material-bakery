@@ -1,6 +1,22 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+Blender operator classes implementing core user-facing actions for Material Bakery.
+
+This module defines three operator classes that handle node management, material
+generation from baked textures, and debugging functionality. The operators demonstrate
+sophisticated material node manipulation with careful attention to UI consistency
+and state management, following Blender's operator design patterns.
+
+Classes:
+- BAKERY_OT_ToggleBakeryNodes: Manages addition and removal of specialized baking nodes
+- BAKERY_OT_MaterialFromBake: Creates clean materials with baked texture connections
+- BAKERY_OT_MaterialDebuggery: Provides debugging functionality for development
+
+Entry Point:
+- register(): Register all operator classes with Blender
+- unregister(): Unregister all operator classes from Blender
+"""
 
 import bpy
 from bpy.props import BoolProperty, StringProperty, PointerProperty
@@ -17,7 +33,19 @@ from .constants import NODE_MARGIN, PRINCIPLED_BASE_SIZE, IMAGE_TEXTURE_BASE_SIZ
 
 
 class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Manage addition and removal of specialized baking nodes in material node trees.
+    
+    This operator handles the creation and cleanup of three specialized nodes required
+    for Material Bakery baking operations: Bakery Principled BSDF (shader), Bakery Output
+    (output), and Bakery Image Texture (texture target). The operator maintains state
+    about original node configurations to enable proper restoration when nodes are removed.
+    
+    :ivar add_nodes: Controls whether to add or remove bakery nodes
+    :vartype add_nodes: bool
+    :ivar output_node_name: Tracks original output node name for restoration
+    :vartype output_node_name: str
+    """
     bl_idname = "bakery.toggle_nodes"
     bl_label = "Add bakery nodes"
     
@@ -25,8 +53,17 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
     output_node_name: StringProperty(name="output_node_name", default="")
 
     def get_image(self, name: str):
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for return value
+        """
+        Retrieve or create an image for texture nodes.
+        
+        Checks bpy.data.images for an existing image with the specified name.
+        If not found, creates a new image using IMAGE_TEMPLATE configuration.
+        
+        :param name: The name of the image to retrieve or create
+        :type name: str
+        :returns: Image object for texture node assignment
+        :rtype: bpy.types.Image
+        """
         img = bpy.data.images.get(name)
         
         if img is None:
@@ -52,8 +89,19 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         return None
 
     def add(self, context) -> bool:
-        # TODO: Add function docstring describing what this function does  
-        # TODO: Add type hints for parameters
+        """
+        Add specialized baking nodes to the active material.
+        
+        Creates or reuses three specialized nodes: Bakery Principled BSDF, Bakery Output,
+        and Bakery Image Texture. Calculates UI-scale-aware positioning, connects shader
+        to output node, and sets bakery output as active. Stores original output node
+        name for later restoration.
+        
+        :param context: Blender context containing active material
+        :type context: bpy.types.Context
+        :returns: True if nodes were successfully added, False if no material available
+        :rtype: bool
+        """
         mat = context.material
         if mat is None:
             return False
@@ -111,8 +159,18 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         return True
     
     def remove(self, context) -> bool:
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for parameters
+        """
+        Remove bakery nodes and restore original material setup.
+        
+        Removes all three bakery nodes (Principled BSDF, Output, Image Texture) and
+        restores the original output node as active. Clears output node name tracking
+        to reset operator state.
+        
+        :param context: Blender context containing active material
+        :type context: bpy.types.Context
+        :returns: True if nodes were successfully removed, False if no material available
+        :rtype: bool
+        """
         mat = context.material
         
         if mat is None:
@@ -149,8 +207,17 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
         return True
     
     def execute(self, context):
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for parameters and return value
+        """
+        Main operator entry point that routes to add or remove operations.
+        
+        Routes execution to add() or remove() based on the add_nodes property.
+        This is the standard Blender operator interface function.
+        
+        :param context: Blender context containing active material
+        :type context: bpy.types.Context
+        :returns: {'FINISHED'} on success, {'CANCELLED'} on failure
+        :rtype: set
+        """
         if self.add_nodes:
             success = self.add(context)
         else:
@@ -160,15 +227,33 @@ class BAKERY_OT_ToggleBakeryNodes(bpy.types.Operator):
 
 
 class BAKERY_OT_MaterialFromBake(bpy.types.Operator):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Create clean materials with baked texture connections based on previous baking operations.
+    
+    This operator generates new materials using the same channel configuration as the last
+    bake operation. It creates texture nodes for each enabled channel, loads appropriate
+    images, sets color space and interpolation properties, and connects them to a Principled
+    BSDF node. The layout uses UI-scale-aware positioning to ensure consistent appearance.
+    """
     bl_idname = "bakery.material_from_bake"
     bl_label = "Generate clean material from baked textures"
     
     # material_name: StringProperty(name="material_name", default="New Material")
     
     def execute(self, context):
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for parameters and return value
+        """
+        Generate new material with baked textures properly connected.
+        
+        Retrieves bake configuration from the last baking operation, filters to enabled
+        channels only, creates a new material with prefix-based naming, and sets up
+        texture nodes with proper connections to a Principled BSDF. Uses dynamic layout
+        calculation to center the texture stack vertically.
+        
+        :param context: Blender context containing scene and bake configuration
+        :type context: bpy.types.Context
+        :returns: {'FINISHED'} on successful material creation, {'CANCELLED'} on failure
+        :rtype: set
+        """
         # Get the same channel configuration as the last bake
         channels = functions.get_bake_state(context)
         enabled_channels = [(name, ch) for name, ch in channels.items() if ch.enabled]
@@ -223,15 +308,35 @@ class BAKERY_OT_MaterialFromBake(bpy.types.Operator):
 
 
 class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Debugging operator for development and troubleshooting Material Bakery.
+    
+    This operator provides multiple debug output modes to inspect Blender context,
+    active materials, nodes, and node link relationships. Primarily intended for
+    development use to understand the state of materials and node trees during
+    add-on development and debugging.
+    
+    :ivar query: Controls debug output type (CONTEXT, ACTIVE_MAT, ACTIVE_NODE, NODE_LINKS)
+    :vartype query: str
+    """
     bl_idname = "bakery.material_debuggery"
     bl_label = "Print Stuff"
     
     query: bpy.props.StringProperty(name="query", default="CONTEXT")
 
     def execute(self, context):
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for parameters and return value
+        """
+        Execute debugging output based on the specified query type.
+        
+        Supports four debug modes: CONTEXT (prints all context attributes),
+        ACTIVE_MAT (detailed material information), ACTIVE_NODE (node properties
+        and dimensions), and NODE_LINKS (comprehensive input/output link analysis).
+        
+        :param context: Blender context containing active material and node information
+        :type context: bpy.types.Context
+        :returns: {'FINISHED'} always, as this is a debugging operator
+        :rtype: set
+        """
         if self.query == "CONTEXT":
             pprint(dir(bpy.context))
         elif self.query == "ACTIVE_MAT":
@@ -276,10 +381,13 @@ class BAKERY_OT_MaterialDebuggery(bpy.types.Operator):
             
         return {'FINISHED'}
     
+# Operator classes registered with Blender
 classes = (
     BAKERY_OT_ToggleBakeryNodes,
     BAKERY_OT_MaterialDebuggery,
     BAKERY_OT_MaterialFromBake,
 )
 
+# Generate register() and unregister() functions using Blender's factory pattern
+# These functions handle automatic registration and deregistration of all operator classes
 register, unregister = bpy.utils.register_classes_factory(classes)
