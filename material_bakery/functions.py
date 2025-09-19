@@ -1,6 +1,42 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+Core utility functions for the Material Bakery addon.
+
+This module provides functions for node tree traversal, material manipulation,
+channel configuration, and the creation/management of temporary materials and
+nodes needed for the baking process. It serves as the functional foundation
+that bridges between UI settings and actual Blender operations.
+
+Channel Configuration Functions:
+- principled_base(): Get deep copy of channel definitions
+- get_channels_for_principled(): Analyze node connections
+- get_bake_state(): Read UI settings into channel configuration
+
+Image Management Functions:
+- get_throwaway_image(): Create/retrieve temporary images
+- get_or_generate_image(): Create/retrieve output textures
+
+Node Tree Manipulation Functions:
+- unlink_node_inputs(): Remove incoming links
+- unlink_node_outputs(): Remove outgoing links  
+- duplicate_link_or_value(): Copy connections or values
+
+Node Discovery and Traversal Functions:
+- get_node_from_input(): Get connected node from socket
+- get_linked_bump_node(): Find bump nodes in network
+- find_node_in_tree(): Complex node tree traversal
+- find_first_shader_node(): Simplified shader traversal
+
+Output Node Management Functions:
+- get_active_material_output(): Find active material output
+- get_active_output(): Find active output in any tree
+
+Material Management Functions:
+- get_temp_material(): Create/configure temporary baking material
+- add_bakery_nodes(): Set up bakery node network
+- remove_bakery_nodes(): Clean up bakery nodes
+"""
 
 import bpy
 import copy
@@ -14,13 +50,32 @@ from .constants import GROUP_OUTPUT_NODE_TYPE, IMAGE_TEMPLATE
 from .constants import PRINCIPLED_BASE_SIZE, OUTPUT_DEFAULT_SIZE, IMAGE_TEXTURE_BASE_SIZE, NODE_MARGIN
 
 def principled_base() -> dict:
-    # TODO: Add function docstring describing what this function does
+    """
+    Get a deep copy of the principled channels configuration.
+    
+    Returns an independent copy of the channel definitions from constants
+    that can be modified without affecting the original configuration.
+    This ensures each call gets a fresh copy for customization.
+    
+    :returns: Deep copy of principled channels dictionary
+    :rtype: dict
+    """
     return copy.deepcopy(constants.principled_channels)
 
 
-def get_channels_for_principled(node):
-    # TODO: Add function docstring describing what this function does
-    # TODO: Add type hints for parameters and return value
+def get_channels_for_principled(node: bpy.types.ShaderNode) -> dict | None:
+    """
+    Analyze a Principled BSDF node to determine which channels have active connections.
+    
+    Gets the base channel configuration and sets the 'connected' flag on channels
+    that have active input links. This is useful for determining which channels
+    are available for baking based on the current material setup.
+    
+    :param node: Principled BSDF node to analyze
+    :type node: bpy.types.ShaderNode
+    :returns: Channel dictionary with connection flags set, or None if invalid
+    :rtype: dict | None
+    """
     if node is not None and node.bl_idname == 'ShaderNodeBsdfPrincipled':
         channels = principled_base()
         
@@ -31,9 +86,19 @@ def get_channels_for_principled(node):
 
     return None
 
-# TODO: Add function docstring describing what this function does
-def get_throwaway_image(self, name: str = constants.TEMP_TEXTURE_NAME):
-    # TODO: Add type hints for return value
+def get_throwaway_image(name: str = constants.TEMP_TEXTURE_NAME) -> bpy.types.Image:
+    """
+    Create or retrieve a small temporary image for baking targets.
+    
+    Returns an existing image if found in Blender data, otherwise creates
+    a new 16x16 image. Used for temporary baking operations where the actual
+    content doesn't matter.
+    
+    :param name: Name for the temporary image. Defaults to TEMP_TEXTURE_NAME.
+    :type name: str
+    :returns: Temporary image object
+    :rtype: bpy.types.Image
+    """
     img = bpy.data.images.get(name)
     
     if img is None:
@@ -42,9 +107,19 @@ def get_throwaway_image(self, name: str = constants.TEMP_TEXTURE_NAME):
     return img
 
 
-# TODO: Add function docstring describing what this function does  
-def get_or_generate_image(name: str):
-    # TODO: Add type hints for return value
+def get_or_generate_image(name: str) -> bpy.types.Image:
+    """
+    Create or retrieve images using the default template size.
+    
+    Returns an existing image if found, otherwise creates a new image with
+    IMAGE_TEMPLATE dimensions (512x512 default). Used for actual output textures
+    that will contain the baked data.
+    
+    :param name: Name for the output image
+    :type name: str
+    :returns: Output image object
+    :rtype: bpy.types.Image
+    """
     img = bpy.data.images.get(name)
         
     if img is None:
