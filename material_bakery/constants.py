@@ -172,6 +172,9 @@ class BakeChannel():
 
         # Low-resolution textures look blocky without interpolation.
         # Smart interpolation produces best results for most cases.
+		# This does not affect bakes directly, but images
+        # set to smart interpolation produce better results
+		# when used in materials
         self.interpolation = 'Smart'
 
         if bake_type == BakeType.RGB:
