@@ -1,6 +1,19 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+Core baking operator that orchestrates the entire material baking process.
+
+This module contains the main baking operator that coordinates the workflow of
+preparing materials, configuring baking setups, executing baking operations,
+and restoring the original material state. It implements both single-material
+and multi-material baking workflows through a single flexible operator.
+
+Classes:
+- BAKERY_OT_FixedBake: Primary baking operator implementing the complete workflow
+
+Entry Point:
+- BAKERY_OT_FixedBake.execute(): Main workflow orchestration function
+"""
 
 import bpy
 from bpy.props import BoolProperty, StringProperty, PointerProperty, CollectionProperty
@@ -11,7 +24,24 @@ from . import operators
 from . import functions
     
 class BAKERY_OT_FixedBake(bpy.types.Operator):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Primary baking operator implementing the complete material baking workflow.
+    
+    Orchestrates the entire baking process through four distinct phases:
+    1. Initial setup and configuration
+    2. Material preparation and bakery node addition
+    3. Channel-by-channel baking with node configuration
+    4. Restoration of original material state
+    
+    The operator supports both single-material and multi-material workflows
+    through the bake_all_materials property, ensuring non-destructive operation
+    by preserving and restoring the original scene setup.
+    
+    Operator Properties:
+    
+    :ivar bake_all_materials: Controls scope of baking operation
+    :vartype bake_all_materials: BoolProperty
+    """
     bl_idname = "bakery.bake_fixed"
     bl_label = "Bake several preset maps for only the active material"
     
@@ -21,9 +51,26 @@ class BAKERY_OT_FixedBake(bpy.types.Operator):
         default=False
     )
     
-    def execute(self, context):
-        # TODO: Add function docstring describing what this function does
-        # TODO: Add type hints for parameters and return value
+    def execute(self, context: bpy.types.Context) -> set[str]:
+        """
+        Execute the complete baking workflow for enabled channels.
+        
+        Implements a four-phase workflow:
+        1. Setup: Read UI settings, identify materials, create temporary material
+        2. Preparation: Add bakery nodes to materials, replace non-active materials
+        3. Baking: For each enabled channel, configure nodes and execute baking
+        4. Restoration: Remove bakery nodes and restore original material assignments
+        
+        The function handles complex node network traversal, manages temporary
+        materials, and ensures proper cleanup regardless of success or failure.
+        Special handling is provided for bump channels which require different
+        node discovery logic.
+        
+        :param context: Blender context providing access to scene and object data
+        :type context: bpy.types.Context
+        :returns: Operator result status
+        :rtype: set[str]
+        """
         self.channels = functions.get_bake_state(context)
         
         active = bpy.context.active_object
