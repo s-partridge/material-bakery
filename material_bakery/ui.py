@@ -15,24 +15,24 @@
 # You should have received a copy of the GNU General Public License
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 
+# TODO: Add module docstring describing purpose, key components, and entry points
+
 import bpy
 from bpy.types import Panel
 
-#
-# Add additional functions here
-#
-
 class BAKERY_PT_BakePanel(Panel):
+    # TODO: Add class docstring describing purpose and functionality
     bl_label = 'Advanced Bake'
     bl_space_type = 'NODE_EDITOR'
     bl_region_type = 'UI'
     bl_category = 'Advanced Bake'
 
-    def draw(self, context):
+    def draw(self, context) -> None:
+        # TODO: Add function docstring describing what this function does
         layout = self.layout
         
         layout.use_property_split = True
-        layout.use_property_decorate = False #No animation.
+        layout.use_property_decorate = False  # No animation
         
         scene = context.scene
         cscene = scene.cycles
@@ -43,7 +43,7 @@ class BAKERY_PT_BakePanel(Panel):
         row.prop(context.scene, 'bake_diffuse')
         row = self.layout.row()
         row.prop(context.scene, 'bake_subsurface')
-        #Only present this option before 4.0
+        # Only present this option before 4.0
         if bpy.app.version < (4, 0, 0):
             row = self.layout.row()
             row.prop(context.scene, 'bake_subsurface_color')
@@ -56,7 +56,7 @@ class BAKERY_PT_BakePanel(Panel):
         row = self.layout.row()
         row.prop(context.scene, 'bake_prefix')
         
-        #layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
+        # layout.operator("object.bake", icon='RENDER_STILL').type = cscene.bake_type
         base_button = layout.operator("bakery.material_debuggery", text="Get Context Info", icon='QUESTION')
         base_button.query = "CONTEXT"
         mat_button = layout.operator("bakery.material_debuggery", text="Get Material Info", icon='MATERIAL')
@@ -77,11 +77,11 @@ class BAKERY_PT_BakePanel(Panel):
 
         baked_material_generator = layout.operator("bakery.material_from_bake", text="Generate Baked Material", icon="MATERIAL")
         
-        #tex = context.texture
-        #layout.template_image(tex, "image", tex.image_user)
+        # tex = context.texture
+        # layout.template_image(tex, "image", tex.image_user)
         
-        #Access an image texture node, apparently.
-        #row.prop(img_tex_node, "image")
+        # Access an image texture node, apparently.
+        # row.prop(img_tex_node, "image")
 
 
 classes = (
