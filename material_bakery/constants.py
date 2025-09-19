@@ -1,6 +1,18 @@
 # Material Bakery Copyright 2024 Samuel Partridge
 
-# TODO: Add module docstring describing purpose, key components, and entry points
+"""
+Centralized configuration and constants for the Material Bakery addon.
+
+This module defines node naming conventions, type mappings, baking parameters,
+and comprehensive channel definitions that adapt to different Blender versions.
+It serves as the single source of truth for addon configuration, making it easy
+to add support for new Blender versions and modify baking behavior globally.
+
+Classes:
+- ImageValues: Configuration container for image creation parameters
+- BakeType: Enumeration defining different categories of baking output types
+- BakeChannel: Core configuration class for individual baking channels
+"""
 
 import bpy
 from enum import Enum
@@ -32,9 +44,35 @@ IMAGE_TEXTURE_BASE_SIZE = Vector ((420.0, 340.0))
 OUTPUT_DEFAULT_SIZE = Vector((245.0, 206.0))
 
 class ImageValues():
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Configuration container for image creation parameters.
+    
+    Provides default settings for creating texture images during the baking
+    process. Templates can be customized per channel while maintaining
+    sensible fallbacks for consistent image properties.
+    
+    :ivar name: Filename for the image
+    :vartype name: str
+    :ivar size: Image dimensions as tuple (width, height)
+    :vartype size: tuple
+    :ivar color_space: Color space setting for the image
+    :vartype color_space: str
+    :ivar interpolation: Interpolation mode for texture sampling
+    :vartype interpolation: str
+    """
     def __init__(self, name: str = "sample-diffuse.png", size: tuple = (512, 512), color_space: str = "sRGB", interpolation: str = "Smart") -> None:
-        # TODO: Add function docstring describing what this function does
+        """
+        Initialize image configuration with default or custom parameters.
+        
+        :param name: Filename for the image. Defaults to "sample-diffuse.png".
+        :type name: str
+        :param size: Image dimensions as (width, height). Defaults to (512, 512).
+        :type size: tuple
+        :param color_space: Color space setting. Defaults to "sRGB".
+        :type color_space: str
+        :param interpolation: Interpolation mode. Defaults to "Smart".
+        :type interpolation: str
+        """
         self.name = name
         self.size = size
         self.color_space = color_space
@@ -44,7 +82,20 @@ IMAGE_TEMPLATE = ImageValues()
 IMAGE_TEMPLATE_GRAYSCALE = ImageValues(color_space="Non-Color")
 
 class BakeType(Enum):
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Enumeration defining different categories of baking output types.
+    
+    Each type determines how baked data should be processed, stored, and
+    connected in the output material. The type drives automatic configuration
+    of color spaces, target sockets, and Blender bake operations.
+    
+    Values:
+    - RGB (1): Color channels (Base Color, Subsurface Color, Emission)
+    - LINEAR_GRAYSCALE (2): Single-value linear channels (Metallic, Roughness, etc.)
+    - NORMAL (3): Normal map data (Normal, Clearcoat Normal)
+    - ONE_CHANNEL_XYZ (4): Three-channel non-color data (Subsurface Radius, Tangent)
+    - THREE_CHANNEL_X/Y/Z (5-7): For packing multiple grayscale channels into single textures
+    """
     # For any channel that uses color values directly: Base color, subsurface color, and emission.
     RGB = 1
     # For everything that doesn't fit in another category.
@@ -64,19 +115,63 @@ class BakeType(Enum):
 BAKE_TYPE_DEFAULT = BakeType.LINEAR_GRAYSCALE
 
 class BakeChannel():
-    # TODO: Add class docstring describing purpose and functionality
+    """
+    Core configuration class for individual baking channels.
+    
+    Defines how a specific material channel should be baked, including source
+    and target connections, file naming, and output characteristics. The bake_type
+    parameter drives automatic configuration of related properties to ensure
+    consistent behavior across similar channel types.
+    
+    :ivar channel_name: Display name for the channel
+    :vartype channel_name: str
+    :ivar name: Alias for channel_name
+    :vartype name: str
+    :ivar source_socket: Input socket name in source material
+    :vartype source_socket: str
+    :ivar target_socket: Output socket name in baked material
+    :vartype target_socket: str
+    :ivar blender_bake_type: Blender's internal bake type identifier
+    :vartype blender_bake_type: str
+    :ivar color_space: Color space for the generated texture
+    :vartype color_space: str
+    :ivar interpolation: Texture sampling mode
+    :vartype interpolation: str
+    :ivar bake_type: Category of baking output type
+    :vartype bake_type: BakeType
+    :ivar texture: Output filename for the baked texture
+    :vartype texture: str
+    :ivar enabled: Whether this channel should be baked
+    :vartype enabled: bool
+    """
     def __init__(self, channel_name: str, source_socket: str = "",
                  bake_type: BakeType = BakeType.LINEAR_GRAYSCALE, texture: str = "",
                  enabled: bool = False) -> None:
-        # TODO: Add function docstring describing what this function does
+        """
+        Initialize bake channel configuration with automatic property assignment.
+        
+        Uses the bake_type parameter to automatically configure target_socket,
+        blender_bake_type, and color_space properties based on channel category.
+        This ensures consistent treatment of similar channel types.
+        
+        :param channel_name: Display name for the channel
+        :type channel_name: str
+        :param source_socket: Input socket name. Defaults to channel_name if empty.
+        :type source_socket: str
+        :param bake_type: Category determining output characteristics. Defaults to LINEAR_GRAYSCALE.
+        :type bake_type: BakeType
+        :param texture: Output filename. Auto-generated with prefix if empty.
+        :type texture: str
+        :param enabled: Whether this channel should be baked. Defaults to False.
+        :type enabled: bool
+        """
         
         self.channel_name = channel_name
         self.name = self.channel_name
         self.source_socket = self.name if source_socket == "" else source_socket
 
-        # This has nothing to do with baking, of course, but low-resolution textures tend to look
-        # blocky if they don't use some interpolation other than linear.
-        # I find smart interpolation tends to produce the best results, but YMMV. There will always be artifacts.
+        # Low-resolution textures look blocky without interpolation.
+        # Smart interpolation produces best results for most cases.
         self.interpolation = 'Smart'
 
         if bake_type == BakeType.RGB:
